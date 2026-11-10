@@ -83,8 +83,18 @@
   //      Neural's lines are ElevenLabs (cached on disk by the server after the
   //      first time); the faces speak with the free on-device voices, each
   //      person always with the same one, rougher and quieter as they fade.
-  const MURMUR_QUIET = [30000, 60000];   // ms of quiet before one plays
-  const FACE_VOICES = ['am_michael', 'bf_emma', 'am_fenrir', 'af_nicole', 'bm_lewis', 'af_bella', 'bm_george', 'af_heart'];
+  const MURMUR_QUIET = [30000, 30000];   // ms of quiet before one plays
+  // the faces' voices: cold, slow, flat. am_michael is the reference (low, and
+  // the flattest of the American voices); af_heart is pitched down to sit with
+  // it. Each person gets the next one in this list, so faces still differ.
+  const FACE_VOICES = [
+    { voice: 'am_michael', cents: -40 },
+    { voice: 'af_heart', cents: -260 },
+    { voice: 'am_michael', cents: -190 },
+    { voice: 'af_heart', cents: -150 },
+  ];
+  const FACE_SPEED = 0.86;               // slower: tired, careful
+  const FACE_GAP = 1000;                 // ms of silence between two voices
   const FACE_LEVEL = 0.55;               // the faces sit behind Neural in the mix
 
   const welcomeBags = { first: [], more: [] };
@@ -142,7 +152,7 @@
   let replyStarted = false, spoke = false, brainOffline = false;
   let spokenSoFar = '', lastTone = 'plain';
   let fetchCtl = null, captionTimer = 0, heardTimer = 0, relistenTimer = 0;
-  let murmuring = false, fixedLine = false, freshNext = false, nextMurmurAt = performance.now() + 40000;
+  let murmuring = false, fixedLine = false, freshNext = false, nextMurmurAt = performance.now() + 30000;
   const recentMurmurs = [];
 
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -435,7 +445,7 @@
     const w = clamp(weight, 0, 1);
     if (!faceRoom) {
       faceRoom = audioCtx.createConvolver();
-      faceRoom.buffer = makeImpulse(2.2, 0.03);
+      faceRoom.buffer = makeImpulse(1.3, 0.02);          // short: no tail running under the next voice
       const g = audioCtx.createGain();
       g.gain.value = 0.4;
       faceRoom.connect(g).connect(ttsAnalyser);
@@ -451,6 +461,14 @@
     crush.curve = curve;                                 // 4 bits when nearly gone, 8 when new
     const level = audioCtx.createGain();
     level.gain.value = FACE_LEVEL * (0.55 + 0.45 * w);
+    // a thin metallic edge, like Neural's but fainter: machine-made, not a ghost
+    const comb = audioCtx.createDelay(0.05), fb = audioCtx.createGain(), combMix = audioCtx.createGain();
+    comb.delayTime.value = 0.007;
+    fb.gain.value = 0.45;
+    combMix.gain.value = 0.28;
+    lp.connect(comb);
+    comb.connect(fb).connect(comb);
+    comb.connect(combMix).connect(crush);
     hp.connect(lp).connect(crush).connect(level);
     level.connect(ttsAnalyser);
     level.connect(faceRoom);
@@ -534,7 +552,11 @@
     src.start(start);
     playing = { entry, src, dbl, start, duration, rate, shown: -1, armed: true, lastFire: 0 };
     startedSpeaking();
-    const watchdog = setTimeout(() => src.onended(), (duration + 3) * 1000);  // never hang on a stalled device
+    // never hang on a stalled device, and never let a stalled sound start late on top of the next one
+    const watchdog = setTimeout(() => {
+      for (const s of [src, dbl]) if (s) { try { s.stop(); } catch (e) { /* already ended */ } }
+      src.onended();
+    }, (duration + 3) * 1000);
     src.onended = () => {
       clearTimeout(watchdog);
       if (!playing || playing.src !== src) return;
@@ -717,6 +739,7 @@
   function startedSpeaking() {
     if (spoke) return;
     spoke = true;
+    if (others) others.postMessage('speak');      // another tab of Neural goes quiet
     window.Neural.think(false);
     setState('speaking', 'speaking');
   }
@@ -1020,6 +1043,7 @@
     clearTimeout(relistenTimer);
     if (rec) { const r = rec; rec = null; r.onend = null; try { r.abort(); } catch (e) { /* already stopped */ } }
     murmuring = true;
+    if (others) others.postMessage('murmur');
     ensureAudio();
     initTTS();
     reply = ''; streamDone = false; replyStarted = false; spoke = false;
@@ -1038,11 +1062,12 @@
         if (!sp) continue;
         enqueue({
           source: 'kokoro', face: true, who: sp.id, weight: sp.weight,
-          voice: FACE_VOICES[(sp.id - 1) % FACE_VOICES.length],
-          display: line, ttsText: line, cents: 0, speed: 0.92, waver: 0, ending: null, gap: 0,
+          voice: FACE_VOICES[(sp.id - 1) % FACE_VOICES.length].voice,
+          cents: FACE_VOICES[(sp.id - 1) % FACE_VOICES.length].cents,
+          display: line, ttsText: line, speed: FACE_SPEED, waver: 0, ending: null, gap: 0,
         });
       }
-      if (queue.length) queue[queue.length - 1].gap = Math.max(queue[queue.length - 1].gap, 750);   // a beat between voices
+      if (queue.length) queue[queue.length - 1].gap = Math.max(queue[queue.length - 1].gap, FACE_GAP);   // a beat between voices
     }
     fixedLine = false;
     freshNext = false;
@@ -1059,9 +1084,23 @@
     else setState('idle', 'talk to it');
   }
 
+  // one Neural at a time: if the page is open in two tabs, they never talk over each other
+  const others = 'BroadcastChannel' in window ? new BroadcastChannel('neural-voice') : null;
+  if (others) {
+    others.onmessage = () => {
+      if (murmuring) { hush(); endMurmur(); }
+      quiet();
+    };
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && murmuring) { hush(); endMurmur(); }
+  });
+
   // check once a second: has it been quiet long enough?
   setInterval(() => {
     if (murmuring || performance.now() < nextMurmurAt) return;
+    if (document.hidden) return;
+    if (audioCtx && audioCtx.state !== 'running') { audioCtx.resume().catch(() => {}); return; }
     if (!(state === 'idle' || state === 'listening')) return;
     if (document.body.dataset.cam === 'open') return;
     if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return;   // sound needs a click first
