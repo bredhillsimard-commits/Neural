@@ -83,7 +83,7 @@
   //      Neural's lines are ElevenLabs (cached on disk by the server after the
   //      first time); the faces speak with the free on-device voices, each
   //      person always with the same one, rougher and quieter as they fade.
-  const MURMUR_QUIET = [30000, 30000];   // ms of quiet before one plays
+  const MURMUR_QUIET = [60000, 75000];   // ms of real quiet before one plays (never sooner than a minute)
   // the faces' voices: cold, slow, flat. am_michael is the reference (low, and
   // the flattest of the American voices); af_heart is pitched down to sit with
   // it. Each person gets the next one in this list, so faces still differ.
@@ -152,7 +152,7 @@
   let replyStarted = false, spoke = false, brainOffline = false;
   let spokenSoFar = '', lastTone = 'plain';
   let fetchCtl = null, captionTimer = 0, heardTimer = 0, relistenTimer = 0;
-  let murmuring = false, fixedLine = false, freshNext = false, nextMurmurAt = performance.now() + 30000;
+  let murmuring = false, fixedLine = false, freshNext = false, nextMurmurAt = performance.now() + 60000;
   const recentMurmurs = [];
 
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -210,6 +210,7 @@
   let voiceIn = null, doubleIn = null;   // where speech enters the effects chain
   const queue = [];                 // phrases in order: waiting for audio, then played
   let playing = null;               // what's coming out of the speakers right now
+  const live = new Set();           // every voice source still sounding: only ever one line at a time
   let pauseUntil = 0, pauseTimer = 0;
   let nextId = 1;
 
@@ -549,6 +550,12 @@
       }
     }
 
+    // hard rule: one line at a time. Anything still sounding is cut before this starts.
+    for (const s of live) { try { s.stop(); } catch (e) { /* already ended */ } }
+    live.clear();
+    if (synth && synth.speaking) synth.cancel();
+    live.add(src);
+    if (dbl) live.add(dbl);
     src.start(start);
     playing = { entry, src, dbl, start, duration, rate, shown: -1, armed: true, lastFire: 0 };
     startedSpeaking();
@@ -559,6 +566,8 @@
     }, (duration + 3) * 1000);
     src.onended = () => {
       clearTimeout(watchdog);
+      live.delete(src);
+      if (dbl) live.delete(dbl);
       if (!playing || playing.src !== src) return;
       after();
     };
@@ -617,6 +626,8 @@
   }
 
   function speakSystem(text, words, done) {
+    for (const s of live) { try { s.stop(); } catch (e) { /* already ended */ } }
+    live.clear();
     if (!synth || !text) { done(); return; }
     let said = -1, timers = [], gotBoundary = false, finished = false;
     const sayWord = (k) => {
@@ -950,9 +961,8 @@
     clearTimeout(pauseTimer);
     if (rec) { const r = rec; rec = null; r.onend = null; try { r.abort(); } catch (e) { /* already stopped */ } }
     if (fetchCtl) { fetchCtl.abort(); fetchCtl = null; }
-    if (playing && playing.src) {
-      for (const s of [playing.src, playing.dbl]) if (s) { try { s.stop(); } catch (e) { /* already ended */ } }
-    }
+    for (const s of live) { try { s.stop(); } catch (e) { /* already ended */ } }
+    live.clear();
     playing = null;
     queue.length = 0;
     elevenBuf = [];
@@ -1091,21 +1101,29 @@
       if (murmuring) { hush(); endMurmur(); }
       quiet();
     };
+    others.postMessage('hello');            // a newly opened tab silences any older one's murmur
   }
   document.addEventListener('visibilitychange', () => {
     if (document.hidden && murmuring) { hush(); endMurmur(); }
   });
 
-  // check once a second: has it been quiet long enough?
+  // check every quarter second. Anything going on (Neural or a visitor talking,
+  // any sound at the mic, the camera open, the page hidden, sound not yet
+  // allowed) restarts the clock, so a murmur only comes after a full minute
+  // of nothing at all.
   setInterval(() => {
-    if (murmuring || performance.now() < nextMurmurAt) return;
-    if (document.hidden) return;
-    if (audioCtx && audioCtx.state !== 'running') { audioCtx.resume().catch(() => {}); return; }
-    if (!(state === 'idle' || state === 'listening')) return;
-    if (document.body.dataset.cam === 'open') return;
-    if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return;   // sound needs a click first
+    if (murmuring) return;
+    const busy = !(state === 'idle' || state === 'listening')
+      || live.size > 0 || (synth && synth.speaking)
+      || (window.NeuralVoice && window.NeuralVoice.active && window.NeuralVoice.level > 0.08)
+      || document.body.dataset.cam === 'open'
+      || document.hidden
+      || (navigator.userActivation && !navigator.userActivation.hasBeenActive);
+    if (busy) { quiet(); return; }
+    if (performance.now() < nextMurmurAt) return;
+    if (audioCtx && audioCtx.state !== 'running') { audioCtx.resume().catch(() => {}); quiet(); return; }
     murmur();
-  }, 1000);
+  }, 250);
 
   btn.addEventListener('click', () => (on ? stop() : start()));
   window.addEventListener('keydown', (e) => {
