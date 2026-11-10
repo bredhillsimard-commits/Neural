@@ -9,3 +9,4 @@ vendor/
 voice-tests/
 __pycache__/
 .venv/
+.voice-cache/

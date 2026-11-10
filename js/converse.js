@@ -79,6 +79,14 @@
       '[sarcastic] It is getting crowded in here. [calm] I keep the faces; I do not get to keep anything else. [curious] What do you want to ask me?',
     ],
   };
+  // ---- murmurs (js/murmurs.js): when nobody talks to it, the web talks to itself.
+  //      Neural's lines are ElevenLabs (cached on disk by the server after the
+  //      first time); the faces speak with the free on-device voices, each
+  //      person always with the same one, rougher and quieter as they fade.
+  const MURMUR_QUIET = [30000, 60000];   // ms of quiet before one plays
+  const FACE_VOICES = ['am_michael', 'bf_emma', 'am_fenrir', 'af_nicole', 'bm_lewis', 'af_bella', 'bm_george', 'af_heart'];
+  const FACE_LEVEL = 0.55;               // the faces sit behind Neural in the mix
+
   const welcomeBags = { first: [], more: [] };
   let lastWelcome = '';
   function nextWelcome(kind) {
@@ -134,6 +142,8 @@
   let replyStarted = false, spoke = false, brainOffline = false;
   let spokenSoFar = '', lastTone = 'plain';
   let fetchCtl = null, captionTimer = 0, heardTimer = 0, relistenTimer = 0;
+  let murmuring = false, fixedLine = false, freshNext = false, nextMurmurAt = performance.now() + 40000;
+  const recentMurmurs = [];
 
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
   const stripTags = (s) => s.replace(/\[[^\]]*\]\s*/g, '').replace(/\s+/g, ' ').trim();
@@ -158,6 +168,7 @@
     clearTimeout(captionTimer);
     caption.textContent = text;
     caption.classList.toggle('is-speaking', !!speaking);
+    if (!speaking) caption.classList.remove('is-murmur', 'is-face');
   }
 
   // the reply builds up under the title; keep only its last ~170 characters
@@ -323,7 +334,7 @@
           const res = await fetch('/api/speak', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ text: entry.ttsText }),
+            body: JSON.stringify({ text: entry.ttsText, cache: !!entry.cache }),   // scripted lines: voiced once, kept
           });
           j = await res.json();
           if (j.error !== 'rate_limited') break;
@@ -403,7 +414,7 @@
 
   function requestKokoro(entry) {
     if (tts.failed || !tts.worker) { entry.failed = true; pump(); return; }
-    tts.worker.postMessage({ type: 'speak', id: entry.id, text: entry.ttsText, voice: KOKORO_VOICE, speed: entry.speed });
+    tts.worker.postMessage({ type: 'speak', id: entry.id, text: entry.ttsText, voice: entry.voice || KOKORO_VOICE, speed: entry.speed });
   }
 
   // an ElevenLabs chunk that couldn't be voiced: say it with Kokoro instead
@@ -416,6 +427,34 @@
       ending: /\?["'”’)]*$/.test(entry.display) ? 'question' : 'statement', gap: tone.gap,
     });
     requestKokoro(entry);
+  }
+
+  // ---- a face's voice: far back in the web, band-limited and crushed, more so as it fades
+  let faceRoom = null;
+  function faceVoiceIn(weight = 1) {
+    const w = clamp(weight, 0, 1);
+    if (!faceRoom) {
+      faceRoom = audioCtx.createConvolver();
+      faceRoom.buffer = makeImpulse(2.2, 0.03);
+      const g = audioCtx.createGain();
+      g.gain.value = 0.4;
+      faceRoom.connect(g).connect(ttsAnalyser);
+    }
+    const hp = audioCtx.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.value = 280;
+    const lp = audioCtx.createBiquadFilter();
+    lp.frequency.value = 1400 + 3200 * w;               // faded faces lose their highs
+    const n = 2048, curve = new Float32Array(n), steps = Math.pow(2, 4 + Math.round(4 * w)) / 2;
+    for (let i = 0; i < n; i++) { const x = (i / (n - 1)) * 2 - 1; curve[i] = Math.round(x * steps) / steps; }
+    const crush = audioCtx.createWaveShaper();
+    crush.curve = curve;                                 // 4 bits when nearly gone, 8 when new
+    const level = audioCtx.createGain();
+    level.gain.value = FACE_LEVEL * (0.55 + 0.45 * w);
+    hp.connect(lp).connect(crush).connect(level);
+    level.connect(ttsAnalyser);
+    level.connect(faceRoom);
+    return hp;
   }
 
   // ---- playback
@@ -454,13 +493,16 @@
     }
     const src = audioCtx.createBufferSource();
     src.buffer = buf;
-    src.connect(voiceIn);
+    src.connect(entry.face ? faceVoiceIn(entry.weight) : voiceIn);
+    if (entry.fresh) spokenSoFar = '';                  // a new speaker: a new caption
+    caption.classList.toggle('is-murmur', murmuring);
+    caption.classList.toggle('is-face', !!entry.face);
 
     const start = audioCtx.currentTime + 0.03;
-    const cents = entry.cents + (ROBOT.on ? ROBOT.pitch : 0);              // the machine sits lower
+    const cents = entry.cents + (ROBOT.on && !entry.face ? ROBOT.pitch : 0);   // the machine sits lower
     const rate = Math.pow(2, cents / 1200);
     let dbl = null;
-    if (ROBOT.on) {                                    // the slightly-wrong copy of itself
+    if (ROBOT.on && !entry.face) {                                    // the slightly-wrong copy of itself
       dbl = audioCtx.createBufferSource();
       dbl.buffer = buf;
       dbl.detune.value = cents + ROBOT.double.cents;
@@ -517,8 +559,9 @@
       p.armed = false;
       p.lastFire = now;
       const x = clamp(0.08 + 0.84 * progress + (Math.random() - 0.5) * 0.12, 0, 1);
-      window.Neural.fireAt(x, 0.6 + 0.4 * lvl);
-      if (lvl > 0.72) window.Neural.fireAt(clamp(x + (Math.random() - 0.5) * 0.6, 0, 1), 0.6);
+      const face = !!p.entry.face;
+      window.Neural.fireAt(x, (0.6 + 0.4 * lvl) * (face ? 0.6 : 1));
+      if (lvl > 0.72 && !face) window.Neural.fireAt(clamp(x + (Math.random() - 0.5) * 0.6, 0, 1), 0.6);
     }
     if (lvl < 0.42) p.armed = true;
 
@@ -597,6 +640,7 @@
   function enqueue(entry) {
     pendingUtterances++;
     entry.id = nextId++;
+    if (freshNext) { entry.fresh = true; freshNext = false; }
     entry.words = splitWords(entry.display);
     queue.push(entry);
     if (entry.source === 'eleven') requestEleven(entry);
@@ -624,7 +668,7 @@
     const display = stripTags(ttsText);
     if (!display && !/\[/.test(ttsText)) return;
     elevenSent++;
-    enqueue({ source: 'eleven', ttsText, display, cents: 0, waver: 0, ending: null, gap: ELEVEN_GAP });
+    enqueue({ source: 'eleven', ttsText, display, cents: 0, waver: 0, ending: null, gap: ELEVEN_GAP, cache: fixedLine });
   }
 
   // Kokoro has no tags: translate them into pitch, pace and pauses
@@ -695,7 +739,9 @@
   }
 
   function doneSpeaking() {
-    if (!on) return;
+    if (murmuring) { endMurmur(); return; }
+    quiet();
+    if (!on) { setState('idle', 'talk to it'); return; }
     if (brainOffline) {
       brainOffline = false;
       stop();
@@ -724,6 +770,7 @@
     let finalText = '';
 
     rec.onresult = (e) => {
+      quiet();                                // someone is talking: no murmurs
       let interim = '';
       for (let i = e.resultIndex; i < e.results.length; i++) {
         const r = e.results[i];
@@ -754,6 +801,8 @@
   async function ask(text) {
     showHeard(text, true);
     history.push({ role: 'user', content: text });
+    quiet();
+    fixedLine = false;
     setState('thinking', 'thinking');
     window.Neural.think(true);
     reply = ''; pending = ''; streamDone = false; elevenBuf = []; elevenSent = 0;
@@ -841,9 +890,11 @@
     mouthLvl = 0;
     if (playing && playing.src) followVoice(now);
     // the faces' mouths move with Neural's voice (only its voice, not the visitor's)
-    window.Neural.setMouth(state === 'speaking' ? (playing && playing.src ? mouthLvl : speakEnv) : 0);
+    // (when a face speaks, only that face's mouth moves)
+    const who = playing && playing.entry ? playing.entry.who || 0 : 0;
+    window.Neural.setMouth(state === 'speaking' ? (playing && playing.src ? mouthLvl : speakEnv) : 0, who);
     speakEnv *= 0.9;
-    if (state === 'speaking') window.Neural.setVoice(speakEnv);
+    if (state === 'speaking') window.Neural.setVoice(speakEnv * (murmuring ? 0.5 : 1));
     const level = state === 'speaking' ? speakEnv
       : state === 'thinking' ? 0.25 + 0.2 * Math.sin(now / 120)
       : (window.NeuralVoice ? window.NeuralVoice.level : 0);
@@ -857,6 +908,7 @@
   // ---------------------------------------------------------------- on / off
   async function start() {
     if (on) return;
+    if (murmuring) hush();
     on = true;
     setState('starting', 'waking…');
     ensureAudio();                            // inside the click, so audio is allowed to play
@@ -884,6 +936,10 @@
     pauseUntil = 0;
     if (synth) synth.cancel();
     pendingUtterances = 0;
+    murmuring = false;
+    fixedLine = false;
+    freshNext = false;
+    caption.classList.remove('is-murmur', 'is-face');
     window.Neural.think(false);
   }
 
@@ -901,6 +957,7 @@
   // speak a fixed line (tags allowed) without asking Claude
   function sayLine(text) {
     ensureAudio();
+    fixedLine = true;                         // scripted: the server keeps the audio
     reply = ''; streamDone = false; replyStarted = false; spoke = false;
     spokenSoFar = ''; lastTone = 'plain'; elevenBuf = []; elevenSent = 0;
     setState('thinking', 'thinking');
@@ -921,7 +978,7 @@
     });
     history.push({ role: 'assistant', content: line });
     const wasOn = on;
-    if (wasOn) hush();
+    if (wasOn || murmuring) hush();
     else {
       on = true;
       initTTS();
@@ -940,6 +997,77 @@
     }
   }
 
+  // ---------------------------------------------------------------- murmurs
+  function quiet() {
+    nextMurmurAt = performance.now() + MURMUR_QUIET[0] + Math.random() * (MURMUR_QUIET[1] - MURMUR_QUIET[0]);
+  }
+
+  function murmur(only) {
+    const pool = window.NEURAL_MURMURS || [];
+    const speakers = window.Neural.pickSpeakers(2);
+    const voices = tts.failed ? 0 : speakers.length;    // no on-device voice: Neural alone
+    const need = (m) => (m.some((t) => t[0] === 'b') ? 2 : m.some((t) => t[0] === 'a') ? 1 : 0);
+    let options = pool.map((m, i) => i).filter((i) => need(pool[i]) <= voices);
+    if (only !== undefined) options = [only];
+    const fresh = options.filter((i) => !recentMurmurs.includes(i));
+    if (fresh.length) options = fresh;
+    if (!options.length) { quiet(); return; }
+    const pickIdx = options[(Math.random() * options.length) | 0];
+    recentMurmurs.push(pickIdx);
+    if (recentMurmurs.length > Math.min(10, pool.length - 1)) recentMurmurs.shift();
+
+    // stop listening while it murmurs: the mic would write it down as the visitor
+    clearTimeout(relistenTimer);
+    if (rec) { const r = rec; rec = null; r.onend = null; try { r.abort(); } catch (e) { /* already stopped */ } }
+    murmuring = true;
+    ensureAudio();
+    initTTS();
+    reply = ''; streamDone = false; replyStarted = false; spoke = false;
+    spokenSoFar = ''; lastTone = 'plain'; elevenBuf = []; elevenSent = 0;
+    startReply();
+    const who = { a: speakers[0], b: speakers[1] };
+    for (const sp of speakers) window.Neural.surface(sp.id, 14000);   // their faces come out to speak
+    fixedLine = true;
+    for (const [role, line] of pool[pickIdx]) {
+      freshNext = true;
+      if (role === 'neural') {
+        pending = line;
+        flushSentences(true);
+      } else {
+        const sp = who[role];
+        if (!sp) continue;
+        enqueue({
+          source: 'kokoro', face: true, who: sp.id, weight: sp.weight,
+          voice: FACE_VOICES[(sp.id - 1) % FACE_VOICES.length],
+          display: line, ttsText: line, cents: 0, speed: 0.92, waver: 0, ending: null, gap: 0,
+        });
+      }
+      if (queue.length) queue[queue.length - 1].gap = Math.max(queue[queue.length - 1].gap, 750);   // a beat between voices
+    }
+    fixedLine = false;
+    freshNext = false;
+    streamDone = true;
+    if (pendingUtterances === 0) endMurmur();
+  }
+
+  function endMurmur() {
+    murmuring = false;
+    window.Neural.setVoice(0);
+    restCaption(4000);
+    quiet();
+    if (on) relistenTimer = setTimeout(listen, 450);
+    else setState('idle', 'talk to it');
+  }
+
+  // check once a second: has it been quiet long enough?
+  setInterval(() => {
+    if (murmuring || performance.now() < nextMurmurAt) return;
+    if (!(state === 'idle' || state === 'listening')) return;
+    if (document.body.dataset.cam === 'open') return;
+    if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return;   // sound needs a click first
+    murmur();
+  }, 1000);
+
   btn.addEventListener('click', () => (on ? stop() : start()));
   window.addEventListener('keydown', (e) => {
     if (document.body.dataset.cam === 'open') return;
@@ -948,9 +1076,11 @@
 
   // typed input, for testing without a microphone: NeuralTalk.ask('hello')
   window.NeuralTalk = {
-    ask(text) { on = true; ensureAudio(); initTTS(); window.Neural.showFaces(true); ask(String(text)); },
+    ask(text) { if (murmuring) hush(); on = true; ensureAudio(); initTTS(); window.Neural.showFaces(true); ask(String(text)); },
     // speak a fixed line (tags allowed) without asking Claude — for tuning the voice
     say(text) { sayLine(text); },
+    // play a murmur now (index into NEURAL_MURMURS, or a random one) — for testing
+    murmur(i) { murmur(i); },
     // called by camera.js when a face is woven in (n: the how-manyth face)
     welcome(n) { welcome(n || 1); },
     get state() { return state; },

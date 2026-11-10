@@ -86,7 +86,9 @@
   let facesOn = false, nextFaceAt = 0, added = 0;
   let mainAxons = [];
   const MOUTH_MAX = 3;                       // stitches the jaw can drop
-  let mouth = 0, mouthOpen = 0;              // Neural's voice level -> how open the mouths are
+  let mouth = 0, mouthOpen = 0;              // a voice level -> how open the mouths are
+  let mouthWho = 0;                          // 0: Neural is speaking, every mouth moves; else only that person's
+  let personIds = 0;
 
   // ---------------------------------------------------------------- utils
   const lerp = (a, b, t) => a + (b - a) * t;
@@ -485,7 +487,7 @@
     const jaw = { x0: Math.max(0, mid - half - 1), x1: Math.min(cols - 1, mid + half + 1), y0: mouthRow + 1 };
     const gapCols = [];
     for (let x = jaw.x0 + 1; x < jaw.x1; x++) if (cells[jaw.y0 * cols + x]) gapCols.push(x);
-    return { grid, cols, rows, list, jaw, gapCols, weight: 1, keep: 1, baked: -1 };
+    return { id: ++personIds, grid, cols, rows, list, jaw, gapCols, weight: 1, keep: 1, baked: -1 };
   }
 
   // (re)draw a person's canvases at their current wear: a faded face has lost stitches
@@ -648,7 +650,7 @@
       const ox = f.gx * Cd, oy = f.gy * Cd;
       ctx.globalAlpha = 0.94 * (0.3 + 0.7 * p.weight);
       if (f.presence >= 1) {
-        const k = Math.round(mouthOpen);
+        const k = mouthWho && mouthWho !== p.id ? 0 : Math.round(mouthOpen);
         if (k > 0) drawFaceSpeaking(p, ox, oy, k);
         else ctx.drawImage(p.canvas, ox, oy);
         continue;
@@ -1141,8 +1143,9 @@
     },
     setFace(grid) { return addPerson(grid); },
     // Neural's voice level (0..1) while it speaks: the faces' mouths move with it
-    setMouth(level) {
+    setMouth(level, who) {
       mouth = clamp(level || 0, 0, 1);
+      mouthWho = who || 0;
     },
     // right after the picture is taken: the new face surfaces at once, so the visitor sees where it went
     introduceFace() {
@@ -1153,6 +1156,25 @@
       facesOn = !!on;
     },
     get people() { return people.length; },
+    // for the faces' own voices: up to n different people, newer ones more likely
+    pickSpeakers(n) {
+      const pool = people.slice(), out = [];
+      while (out.length < n && pool.length) {
+        let r = Math.random() * pool.reduce((s, p) => s + p.weight, 0), i = 0;
+        while (i < pool.length - 1 && (r -= pool[i].weight) > 0) i++;
+        const p = pool.splice(i, 1)[0];
+        out.push({ id: p.id, weight: p.weight });
+      }
+      return out;
+    },
+    // make sure this person's face is out in the network (and stays a while): it is about to speak
+    surface(id, ms = 9000) {
+      const p = people.find((q) => q.id === id);
+      if (!p) return;
+      const f = faces.find((q) => q.p === p);
+      if (f) f.life = Math.max(f.life, now - f.born + ms);
+      else spawnFace({ p, life: ms + 2 * FACE_FADE });
+    },
     get hasFace() { return people.length > 0; },
     fireAt(xNorm, strength = 0.8) {
       const x = clamp(xNorm, 0, 1) * W;

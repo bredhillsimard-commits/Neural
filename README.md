@@ -87,6 +87,10 @@ In the browser the voice passes through a machine effects chain: a strong metall
 
 Fallback chain: ElevenLabs, then Kokoro on the GPU (the tags are translated into pitch, pace and pauses; `?voice=` picks the Kokoro voice: `af_heart` (default), `af_bella`, `af_nicole`, `am_michael`, `am_fenrir`, `bf_emma`, `bm_george`, `bm_lewis`), then the system voice. `?voice=` combines with `?talk`, e.g. `?talk&voice=bm_lewis`.
 
+Murmurs: when nobody has spoken to Neural for 30 to 60 seconds, the web talks to itself. A short scripted exchange plays: Neural and one or two of the faces it holds, or Neural alone before anyone has given a face. The faces speak with the free on-device Kokoro voices (each person always gets the same voice), quieter and further back than Neural, and rougher the more they have faded. Only the speaking face's mouth moves, and its caption is dimmer and in italics. Murmurs stop the moment someone talks, takes a picture or presses "talk to it". The lines are in `js/murmurs.js` (written to be edited); the timing is `MURMUR_QUIET` in `js/converse.js`. For testing, `NeuralTalk.murmur()` plays one now (or `NeuralTalk.murmur(3)` a specific one).
+
+Credits: Neural's scripted lines (welcomes and murmurs) are voiced by ElevenLabs once, and the server keeps the audio in `.voice-cache/` (gitignored, never served) and replays it from then on at no cost. Live replies to visitors are never cached. Delete the folder to re-voice everything, for example after changing the voice.
+
 Typical time from the visitor finishing a sentence to Neural's first word is about 4 seconds, mostly Claude composing.
 
 The face: on launch the page asks for the camera and shows a live knitted (32x40 stitch) mirror. Taking the picture ("take my picture") is a short sequence:

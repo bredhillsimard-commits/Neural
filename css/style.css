@@ -136,6 +136,18 @@ body {
   font-size: clamp(1.1rem, 1.9vw, 1.6rem);
 }
 
+/* the web talking to itself: quieter than a real reply */
+.subtitle.is-speaking.is-murmur {
+  color: var(--bone-dim);
+  font-size: clamp(1rem, 1.6vw, 1.35rem);
+}
+
+/* ...and a face's voice, further back still */
+.subtitle.is-speaking.is-face {
+  font-style: italic;
+  color: color-mix(in srgb, var(--bone-dim) 70%, transparent);
+}
+
 /* what the visitor just said */
 .heard {
   position: fixed;

@@ -5,6 +5,7 @@ The API key comes from ANTHROPIC_API_KEY in a `.env` file next to server.py
 (or from the environment).
 """
 import base64
+import hashlib
 import json
 import os
 import re
@@ -28,6 +29,11 @@ ELEVEN_DEFAULT_MODEL = "eleven_v4_turbo"           # fastest to first word; take
 ELEVEN_DEFAULT_VOICE = "pNInz6obpgDQGcFmaJgB"      # Adam: firm, level, neutral American (Daniel, British: onwK4e9ZLuTAKqWW03F9)
 ELEVEN_DEFAULT_STABILITY = "1.0"                   # most stable: flat, controlled, machine-like delivery
 ELEVEN_FORMAT = "mp3_44100_128"
+
+# Neural's fixed lines (welcomes, idle murmurs) are voiced once and kept here,
+# so an installation running all day doesn't pay ElevenLabs again and again.
+# Only Neural's own scripted text is kept; never anything the visitor said.
+VOICE_CACHE = ROOT / ".voice-cache"
 
 
 def eleven_config():
@@ -197,9 +203,28 @@ class Handler(SimpleHTTPRequestHandler):
             return self._bad()
         if not eleven_config()["key"]:
             return self._json_error(200, {"error": "no_key"})
+        text = text.strip()
+        cached = None
+        if data.get("cache") is True:
+            cfg = eleven_config()
+            key = hashlib.sha256(f"{cfg['model']}|{cfg['voice']}|{cfg['stability']}|{text}".encode("utf-8")).hexdigest()
+            cached = VOICE_CACHE / f"{key}.json"
+            if cached.is_file():
+                try:
+                    result = json.loads(cached.read_text(encoding="utf-8"))
+                    print(f"[speak] {len(text)} chars -> cached", flush=True)
+                    return self._json_error(200, result)
+                except (OSError, ValueError):
+                    pass
         t0 = time.time()
-        result = eleven_speak(text.strip())
+        result = eleven_speak(text)
         print(f"[speak] {len(text)} chars -> {result.get('error', 'ok')} ({time.time() - t0:.2f}s)", flush=True)
+        if cached is not None and "audio" in result:
+            try:
+                VOICE_CACHE.mkdir(exist_ok=True)
+                cached.write_text(json.dumps(result), encoding="utf-8")
+            except OSError:
+                pass
         self._json_error(200, result)
 
     def do_POST(self):
