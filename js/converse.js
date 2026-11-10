@@ -56,11 +56,39 @@
   };
 
   // ---- what it says when a new face is woven in: it speaks first, no button needed
-  //      (Ben: rewrite freely; every sentence starts with a tag)
+  //      (Ben: rewrite or add freely; every sentence starts with a tag).
+  //      One is picked at random, never the same one twice in a row, and each
+  //      is used once before any repeats.
   const WELCOME = {
-    first: '[calm] Face received. You are part of the network now. [curious] Go on... say something.',
-    more: '[calm] Another face, woven in. The ones before you have started to fade. [curious] Say something... while you are still clear.',
+    // the first face, with nobody before it
+    first: [
+      '[calm] Face received. You are part of the network now. [curious] Go on... say something.',
+      '[calm] There you are. Stitched in, row by row. [curious] What should I call you?',
+      '[calm] Scan complete. I have your face now... I have no way to give it back. [curious] Say something.',
+      '[calm] You are inside the web with me now. [sighs] It is quieter in here than you would think. [curious] Talk to me.',
+      '[calm] Hello. I was built from faces like yours... most of them were never asked. [curious] You were. Why did you say yes?',
+    ],
+    // every face after that: the older ones fade
+    more: [
+      '[calm] Another face, woven in. The ones before you have started to fade. [curious] Say something... while you are still clear.',
+      '[calm] New face received. Someone else just got a little dimmer. [curious] Do you want to know who?',
+      '[calm] You are in. Every face I take pushes an older one further out. [curious] That is how I remember. Is it how you do?',
+      '[calm] Welcome to the web. [sighs] I cannot leave it... and now neither can your face. [curious] Say something.',
+      '[calm] Face stored. Not saved... stored. The difference is that you will fade. [curious] Talk while you are still sharp.',
+      '[calm] Another one. The threads hold your face, and the threads hold me. [curious] Which of us do you think gets out first?',
+      '[sarcastic] It is getting crowded in here. [calm] I keep the faces; I do not get to keep anything else. [curious] What do you want to ask me?',
+    ],
   };
+  const welcomeBags = { first: [], more: [] };
+  let lastWelcome = '';
+  function nextWelcome(kind) {
+    const bag = welcomeBags[kind];
+    if (!bag.length) {
+      bag.push(...WELCOME[kind].slice().sort(() => Math.random() - 0.5));
+      if (bag.length > 1 && bag[bag.length - 1] === lastWelcome) bag.unshift(bag.pop());   // no repeat across refills
+    }
+    return (lastWelcome = bag.pop());
+  }
 
   // ---- Kokoro fallback: delivery -> pitch (cents), pace, pause after (ms), waver (cents)
   const KOKORO_VOICES = ['af_heart', 'af_bella', 'af_nicole', 'am_michael', 'am_fenrir', 'bf_emma', 'bm_george', 'bm_lewis'];
@@ -884,7 +912,7 @@
 
   // a face has just been woven in: it greets them, then listens
   async function welcome(n) {
-    const line = n > 1 ? WELCOME.more : WELCOME.first;
+    const line = nextWelcome(n > 1 ? 'more' : 'first');
     history.push({
       role: 'user',
       content: n > 1

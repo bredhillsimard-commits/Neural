@@ -79,7 +79,7 @@ open -a "Google Chrome" --args --kiosk --use-fake-ui-for-media-stream --autoplay
 
 Move the cursor across the network to stimulate branches; click to fire a stronger signal.
 
-Neural speaks first: whenever a face is woven in, it says a set line (the `WELCOME` lines at the top of `js/converse.js`) and then starts listening, with no button press. The "talk to it" button (or the T key) also starts or stops a spoken conversation. While you talk, your voice lights the network. While it composes a reply, signals race through it. While it speaks, each word fires a neuron and the words appear under the title.
+Neural speaks first: whenever a face is woven in, it says one of a set of lines, picked at random without repeats (the `WELCOME` lists at the top of `js/converse.js`) and then starts listening, with no button press. The "talk to it" button (or the T key) also starts or stops a spoken conversation. While you talk, your voice lights the network. While it composes a reply, signals race through it. While it speaks, each word fires a neuron and the words appear under the title.
 
 Neural's voice is ElevenLabs. Claude writes each sentence with an audio tag (`[calm]` by default, `[curious]`, `[excited]`, and `[sarcastic]` for at most one sentence a reply, plus a rare `[sighs]` or `[laughs]`); ElevenLabs performs them, and the page never shows them. The synapses fire on the actual peaks of the voice, and captions follow ElevenLabs' word timings.
 
