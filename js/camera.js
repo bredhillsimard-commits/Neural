@@ -309,10 +309,10 @@
     setReadout(['SUBJECT · WAITING FOR CAMERA', '', '']);
     render(null);
     try {
-      stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } },
-        audio: false,
-      });
+      const size = { width: { ideal: 640 }, height: { ideal: 480 } };
+      stream = window.NeuralDevices
+        ? await window.NeuralDevices.open('video', size)
+        : await navigator.mediaDevices.getUserMedia({ video: { ...size, facingMode: 'user' }, audio: false });
       if (!open) { stopCam(); return; }                       // closed while the prompt was up
       video.srcObject = stream;
       await video.play();

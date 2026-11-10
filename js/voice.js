@@ -35,9 +35,10 @@
     if (listening) return true;
     if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return false;
     try {
-      stream = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: false },
-      });
+      const audio = { echoCancellation: true, noiseSuppression: true, autoGainControl: false };
+      stream = window.NeuralDevices
+        ? await window.NeuralDevices.open('audio', audio)
+        : await navigator.mediaDevices.getUserMedia({ audio });
       ac = new (window.AudioContext || window.webkitAudioContext)();
       if (ac.state === 'suspended') await ac.resume().catch(() => {});
       analyser = ac.createAnalyser();
