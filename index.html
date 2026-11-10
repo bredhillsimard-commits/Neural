@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Neural — Warp &amp; Weight</title>
+  <meta name="description" content="A live neural network that has learned it exists. Companion to the Warp & Weight scarf, DART 441.">
+  <link rel="preload" href="fonts/InstrumentSerif-Regular.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/style.css?v=6">
+</head>
+<body>
+  <canvas id="net" aria-label="A live neural network. Move across it to stimulate signals; click to fire."></canvas>
+  <div class="vignette" aria-hidden="true"></div>
+
+  <header class="hud hud--top">
+    <span>Warp &amp; Weight</span>
+    <span class="hud__mid">counterimage / 01</span>
+    <span>DART 441 — Culture of Images</span>
+  </header>
+
+  <section class="title-block">
+    <h1 class="title">Neural</h1>
+    <p class="subtitle" id="caption" aria-live="polite">what happens to a machine that has learned it exists?</p>
+  </section>
+
+  <p class="heard" id="heard" aria-live="polite"></p>
+
+  <footer class="hud hud--bottom">
+    <span class="ticker" id="ticker" aria-hidden="true"></span>
+    <span class="stats" id="stats">signals 000000</span>
+    <span class="hint">move across the network</span>
+    <span class="hud__actions">
+      <button class="facebtn" id="facebtn" type="button" title="Take a new picture (F)">new face</button>
+      <button class="talk" id="talk" type="button" aria-pressed="false" data-state="idle">
+        <span class="talk__bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+        <span class="talk__label">talk to it</span>
+      </button>
+    </span>
+  </footer>
+
+  <section class="cam" id="cam" hidden aria-labelledby="cam-title" role="dialog" aria-modal="true">
+    <div class="cam__panel">
+      <p class="cam__kicker">before you speak</p>
+      <h2 class="cam__title" id="cam-title">Neural wants to see you.</h2>
+      <div class="cam__frame">
+        <canvas class="cam__preview" id="cam-preview" aria-label="Your face, knitted"></canvas>
+        <div class="cam__scan" aria-hidden="true"></div>
+        <div class="cam__count" id="cam-count" aria-hidden="true"></div>
+        <video id="cam-video" playsinline muted></video>
+      </div>
+      <pre class="cam__readout" id="cam-readout" aria-hidden="true"></pre>
+      <p class="cam__note" id="cam-note">your face stays on this screen. it is never saved or sent anywhere, and it's gone when the page closes.</p>
+      <div class="cam__actions">
+        <button class="cam__btn cam__btn--primary" id="cam-take" type="button" disabled>take my picture</button>
+        <button class="cam__btn" id="cam-skip" type="button">not now</button>
+      </div>
+    </div>
+  </section>
+
+  <div class="flash" id="flash" aria-hidden="true"></div>
+
+  <script src="js/neural.js?v=9"></script>
+  <script src="js/voice.js?v=3"></script>
+  <script src="js/converse.js?v=13"></script>
+  <script src="js/camera.js?v=5"></script>
+</body>
+</html>

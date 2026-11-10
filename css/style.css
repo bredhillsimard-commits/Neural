@@ -1,0 +1,549 @@
+/* fonts are bundled (SIL OFL, see fonts/) so the installation runs offline */
+@font-face {
+  font-family: 'Instrument Serif';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('../fonts/InstrumentSerif-Regular.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Instrument Serif';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url('../fonts/InstrumentSerif-Italic.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 100 800;
+  font-display: swap;
+  src: url('../fonts/JetBrainsMono-Variable.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@property --activity {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+
+:root {
+  --bone: #e9e1d6;
+  --bone-dim: rgba(233, 225, 214, 0.55);
+  --bone-faint: rgba(233, 225, 214, 0.42);
+  --yellow: #ffce26;
+  --activity: 0;
+  --serif: 'Instrument Serif', 'Times New Roman', Georgia, serif;
+  --mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+  transition: --activity 0.35s linear;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  height: 100%;
+  overflow: hidden;
+  background: #000;
+  color: var(--bone);
+}
+
+/* black, with a faint warm depth behind the network (as in the reference) */
+body {
+  background:
+    radial-gradient(110% 85% at 74% 64%, #1c1216 0%, #0b0709 46%, #000 100%);
+}
+
+#net {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  display: block;
+  cursor: none;
+  touch-action: none;
+}
+
+.vignette {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at center, transparent 42%, rgba(0, 0, 0, 0.78) 100%);
+}
+
+/* ---------- title ---------- */
+
+.title-block {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  pointer-events: none;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  isolation: isolate;
+}
+
+/* a soft pool of dark so the type reads over the branches */
+.title-block::before {
+  content: '';
+  position: absolute;
+  inset: -30% -18% -75%;
+  z-index: -1;
+  background: radial-gradient(closest-side, rgba(0, 0, 0, 0.72), rgba(0, 0, 0, 0.35) 55%, transparent);
+  filter: blur(6px);
+}
+
+.title {
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: clamp(4.5rem, 17vw, 15rem);
+  line-height: 0.85;
+  letter-spacing: -0.02em;
+  color: var(--bone);
+  text-shadow:
+    0 0 calc(12px + 48px * var(--activity)) rgba(255, 206, 38, calc(0.06 + 0.4 * var(--activity))),
+    0 2px 18px rgba(0, 0, 0, 0.7);
+  opacity: 0;
+  animation: rise 2.4s cubic-bezier(0.2, 0.7, 0.1, 1) 0.5s forwards;
+}
+
+/* the caption: the question at rest, Neural's words while it speaks.
+   absolutely placed so a long reply never pushes the title around */
+.subtitle {
+  position: absolute;
+  top: 100%;
+  left: -50vw;
+  right: -50vw;
+  width: min(34ch, calc(100vw - 32px));
+  margin: 1.1rem auto 0;
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: clamp(1rem, 1.6vw, 1.35rem);
+  line-height: 1.35;
+  color: var(--bone-dim);
+  text-shadow: 0 1px 12px rgba(0, 0, 0, 0.9);
+  opacity: 0;
+  animation: rise 2s ease 1.5s forwards;
+  transition: color 0.4s;
+}
+
+.subtitle.is-speaking {
+  color: var(--bone);
+  font-size: clamp(1.1rem, 1.9vw, 1.6rem);
+}
+
+/* what the visitor just said */
+.heard {
+  position: fixed;
+  left: 50%;
+  bottom: 4.6rem;
+  transform: translateX(-50%);
+  width: min(60ch, calc(100vw - 32px));
+  text-align: center;
+  font-family: var(--mono);
+  font-weight: 300;
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  color: rgba(233, 225, 214, 0.45);
+  pointer-events: none;
+  transition: color 0.3s;
+}
+.heard.is-final { color: rgba(233, 225, 214, 0.75); }
+
+/* ---------- hud ---------- */
+
+.hud {
+  position: fixed;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+  padding: 1.4rem clamp(16px, 2.4vw, 2.2rem);
+  font-family: var(--mono);
+  font-weight: 300;
+  font-size: 0.66rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--bone-faint);
+  pointer-events: none;
+  opacity: 0;
+  animation: fade 1.6s ease 2s forwards;
+}
+
+.hud--top { top: 0; }
+.hud--bottom { bottom: 0; }
+
+.ticker {
+  flex: 1 1 0;
+  min-width: 8ch;
+  max-width: 40ch;
+  overflow: hidden;
+  white-space: nowrap;
+  direction: rtl;           /* newest bits stay visible on the right */
+  text-align: left;
+  color: rgba(255, 206, 38, 0.72);
+  letter-spacing: 0.12em;
+}
+
+.stats { white-space: nowrap; }
+
+.hint { white-space: nowrap; }
+.hint::before {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 0.8em;
+  border-radius: 50%;
+  vertical-align: 1px;
+  background: var(--yellow);
+  box-shadow: 0 0 8px var(--yellow);
+  animation: pulse 2.4s ease-in-out infinite;
+}
+
+.hud--bottom { align-items: center; }
+
+/* ---------- talk ---------- */
+
+.talk {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75em;
+  padding: 0.6em 1.05em 0.6em 0.9em;
+  border: 1px solid rgba(233, 225, 214, 0.22);
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.35);
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  white-space: nowrap;
+  color: var(--bone-faint);
+  cursor: pointer;
+  transition: border-color 0.3s, color 0.3s, box-shadow 0.3s;
+}
+
+.talk:hover,
+.talk:focus-visible {
+  border-color: rgba(255, 206, 38, 0.6);
+  color: var(--bone);
+  outline: none;
+}
+
+.talk[data-state="listening"],
+.talk[data-state="speaking"] {
+  border-color: rgba(255, 206, 38, 0.7);
+  color: var(--yellow);
+  box-shadow: 0 0 calc(4px + 22px * var(--voice, 0)) rgba(255, 206, 38, calc(0.12 + 0.5 * var(--voice, 0)));
+}
+
+.talk[data-state="thinking"] {
+  border-color: rgba(255, 206, 38, 0.5);
+  color: var(--bone);
+  animation: think 0.9s ease-in-out infinite;
+}
+
+.talk[data-state="starting"] { color: var(--bone); }
+.talk[data-state="blocked"] { opacity: 0.55; }
+
+@keyframes think { 50% { border-color: rgba(255, 206, 38, 0.15); } }
+
+.hud__actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-shrink: 0;
+}
+
+.facebtn {
+  pointer-events: auto;
+  padding: 0.6em 0.9em;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: none;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  color: var(--bone-faint);
+  cursor: pointer;
+  transition: color 0.3s, border-color 0.3s;
+}
+.facebtn:hover,
+.facebtn:focus-visible {
+  color: var(--bone);
+  border-color: rgba(233, 225, 214, 0.22);
+  outline: none;
+}
+
+/* ---------- the face ---------- */
+
+.cam {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.74);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  opacity: 0;
+  transition: opacity 0.5s ease;
+}
+.cam[hidden] { display: none; }
+.cam.is-open { opacity: 1; }
+
+.cam__panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.1rem;
+  max-width: 30rem;
+  text-align: center;
+}
+
+.cam__kicker {
+  font-family: var(--mono);
+  font-weight: 300;
+  font-size: 0.66rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--bone-faint);
+}
+
+.cam__title {
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: clamp(2rem, 5vw, 3.2rem);
+  line-height: 1;
+  color: var(--bone);
+}
+
+.cam__frame {
+  position: relative;
+  padding: 10px;
+  border: 1px solid rgba(233, 225, 214, 0.16);
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.45);
+  transition: box-shadow 0.35s ease, border-color 0.35s ease;
+}
+.cam.is-flash .cam__frame {
+  border-color: var(--yellow);
+  box-shadow: 0 0 60px rgba(255, 206, 38, 0.45);
+}
+
+.cam__preview {
+  display: block;
+  width: 256px;
+  max-width: calc(100vw - 64px);
+  height: auto;
+  aspect-ratio: 32 / 40;
+}
+
+.cam video {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.cam__note {
+  max-width: 36ch;
+  font-family: var(--mono);
+  font-weight: 300;
+  font-size: 0.72rem;
+  line-height: 1.6;
+  letter-spacing: 0.03em;
+  color: var(--bone-dim);
+}
+
+.cam__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.7rem;
+}
+
+.cam__btn {
+  padding: 0.8em 1.3em;
+  border: 1px solid rgba(233, 225, 214, 0.25);
+  border-radius: 999px;
+  background: transparent;
+  font-family: var(--mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--bone-dim);
+  cursor: pointer;
+  transition: border-color 0.3s, color 0.3s, opacity 0.3s;
+}
+.cam__btn:hover,
+.cam__btn:focus-visible {
+  border-color: rgba(255, 206, 38, 0.6);
+  color: var(--bone);
+  outline: none;
+}
+.cam__btn--primary {
+  border-color: rgba(255, 206, 38, 0.75);
+  color: var(--yellow);
+}
+.cam__btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* target brackets: four corners that lock on once the camera is live */
+.cam__frame::before {
+  content: '';
+  position: absolute;
+  inset: -7px;
+  pointer-events: none;
+  --c: rgba(255, 206, 38, 0.85);
+  --l: 22px;
+  background:
+    linear-gradient(var(--c), var(--c)) top left / var(--l) 2px no-repeat,
+    linear-gradient(var(--c), var(--c)) top left / 2px var(--l) no-repeat,
+    linear-gradient(var(--c), var(--c)) top right / var(--l) 2px no-repeat,
+    linear-gradient(var(--c), var(--c)) top right / 2px var(--l) no-repeat,
+    linear-gradient(var(--c), var(--c)) bottom left / var(--l) 2px no-repeat,
+    linear-gradient(var(--c), var(--c)) bottom left / 2px var(--l) no-repeat,
+    linear-gradient(var(--c), var(--c)) bottom right / var(--l) 2px no-repeat,
+    linear-gradient(var(--c), var(--c)) bottom right / 2px var(--l) no-repeat;
+  opacity: 0;
+  transform: scale(1.08);
+  transition: opacity 0.4s ease, transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.cam.is-live .cam__frame::before,
+.cam.is-encoding .cam__frame::before,
+.cam.is-done .cam__frame::before {
+  opacity: 1;
+  transform: none;
+}
+
+/* the scan line sweeping the live mirror */
+.cam__scan {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  top: 10px;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, rgba(255, 206, 38, 0.9) 20%, rgba(255, 206, 38, 0.9) 80%, transparent);
+  box-shadow: 0 0 14px 2px rgba(255, 206, 38, 0.35);
+  opacity: 0;
+  pointer-events: none;
+}
+.cam.is-live .cam__scan {
+  opacity: 1;
+  animation: scan 2.6s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+@keyframes scan {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(calc(var(--frame-h, 320px) - 2px)); }
+}
+.cam__frame { --frame-h: 320px; overflow: visible; }
+
+/* 3 · 2 · 1 */
+.cam__count {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-family: var(--serif);
+  font-size: 7rem;
+  line-height: 1;
+  color: var(--yellow);
+  text-shadow: 0 0 30px rgba(255, 206, 38, 0.6), 0 2px 18px rgba(0, 0, 0, 0.9);
+  pointer-events: none;
+}
+.cam__count.is-pop { animation: pop 0.65s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@keyframes pop {
+  0% { opacity: 0; transform: scale(1.6); }
+  18% { opacity: 1; transform: scale(1); }
+  72% { opacity: 1; transform: scale(0.96); }
+  100% { opacity: 0; transform: scale(0.85); }
+}
+
+.cam.is-encoding .cam__frame {
+  border-color: rgba(255, 206, 38, 0.6);
+  box-shadow: 0 0 40px rgba(255, 206, 38, 0.25);
+}
+.cam.is-done .cam__frame { border-color: rgba(233, 225, 214, 0.35); }
+
+/* the machine's running commentary */
+.cam__readout {
+  min-height: 3.6em;
+  margin: -0.3rem 0 0;
+  font-family: var(--mono);
+  font-weight: 300;
+  font-size: 0.64rem;
+  line-height: 1.2;
+  letter-spacing: 0.14em;
+  text-align: center;
+  white-space: pre;
+  color: rgba(255, 206, 38, 0.78);
+}
+
+/* the shutter */
+.flash {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  background: #fff;
+  opacity: 0;
+  pointer-events: none;
+}
+.flash.is-firing { animation: shutter 0.75s ease-out both; }
+@keyframes shutter {
+  0% { opacity: 0.95; }
+  12% { opacity: 0.8; }
+  100% { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cam.is-live .cam__scan { animation: none; opacity: 0.6; }
+  .flash.is-firing { animation-duration: 0.3s; }
+}
+
+.talk__bars {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 12px;
+}
+
+.talk__bars i {
+  width: 2px;
+  height: 12px;
+  border-radius: 1px;
+  background: currentColor;
+  transform: scaleY(var(--h, 0.15));
+  transition: transform 0.08s linear;
+}
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(14px); filter: blur(8px); }
+  to   { opacity: 1; transform: none; filter: blur(0); }
+}
+@keyframes fade { to { opacity: 1; } }
+@keyframes pulse { 50% { opacity: 0.25; } }
+
+@media (max-width: 1000px) {
+  .hint { display: none; }
+}
+
+@media (max-width: 720px) {
+  .hud__mid, .stats { display: none; }
+  .ticker { flex-basis: 16ch; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .title, .subtitle, .hud { animation-duration: 0.01s; }
+  .hint::before { animation: none; }
+}
