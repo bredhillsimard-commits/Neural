@@ -17,7 +17,7 @@
   isn't uploaded, saved, or sent to the server or to Claude, and it's gone
   when the page closes or the next visitor takes theirs ("new face" or F).
 
-  ?noface skips the prompt on launch.
+  The prompt always opens on launch ("not now" or Esc closes it).
 */
 (() => {
   'use strict';
@@ -427,5 +427,5 @@
     else if (!open && (e.key === 'f' || e.key === 'F') && !e.metaKey && !e.ctrlKey && !e.altKey) openCam();
   });
 
-  if (!new URLSearchParams(location.search).has('noface')) setTimeout(openCam, 900);
+  setTimeout(openCam, 900);                                         // always: the landing page asks for a face
 })();

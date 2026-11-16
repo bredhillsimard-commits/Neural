@@ -83,7 +83,7 @@
   //      Neural's lines are ElevenLabs (cached on disk by the server after the
   //      first time); the faces speak with the free on-device voices, each
   //      person always with the same one, rougher and quieter as they fade.
-  const MURMUR_QUIET = [60000, 75000];   // ms of real quiet before one plays (never sooner than a minute)
+  const MURMUR_QUIET = [30000, 32000];   // ms of real quiet before one plays
   // the faces' voices: cold, slow, flat. am_michael is the reference (low, and
   // the flattest of the American voices); af_heart is pitched down to sit with
   // it. Each person gets the next one in this list, so faces still differ.
