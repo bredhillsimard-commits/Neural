@@ -124,5 +124,6 @@
     start, stop, mute,
     get level() { return muted ? 0 : env; },
     get active() { return listening; },
+    get track() { return stream ? stream.getAudioTracks()[0] : null; },   // the chosen mic, for speech recognition
   };
 })();

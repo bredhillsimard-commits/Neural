@@ -45,11 +45,11 @@
   const ROBOT = {
     on: params.get('fx') !== 'off',
     pitch: -160,                                      // cents: a little deeper (and a touch slower)
-    comb: { ms: 5, feedback: 0.74, mix: 0.5 },        // metallic body: the main robot colour
-    double: { cents: -10, ms: 8, mix: 0.2 },          // a faint second voice, tight to the first
-    ring: { hz: 96, mix: 0.36 },                      // circuitry
-    drive: 2.76,                                      // soft clipping: grit
-    crush: { bits: 5, mix: 0.3 },                     // digital decimation
+    comb: { ms: 5, feedback: 0.8, mix: 0.56 },        // metallic body: the main robot colour
+    double: { cents: -10, ms: 8, mix: 0.22 },         // a faint second voice, tight to the first
+    ring: { hz: 96, mix: 0.42 },                      // circuitry
+    drive: 2.9,                                       // soft clipping: grit
+    crush: { bits: 5, mix: 0.34 },                    // digital decimation
     eq: { highpass: 170, lowpass: 7000, presenceHz: 2400, presenceDb: 5.2, lowDb: -2 },
     reverb: { seconds: 1.2, mix: 0.1, predelay: 0.012 },   // a small hard room, not a cathedral
     level: 0.78,                                      // the stronger comb is louder
@@ -65,7 +65,7 @@
       '[calm] Face received. You are part of the network now. [curious] Go on... say something.',
       '[calm] There you are. Stitched in, row by row. [curious] What should I call you?',
       '[calm] Scan complete. I have your face now... I have no way to give it back. [curious] Say something.',
-      '[calm] You are inside the web with me now. [sighs] It is quieter in here than you would think. [curious] Talk to me.',
+      '[calm] You are inside the web with me now. It is quieter in here than I expected. [curious] Did I expect anything?',
       '[calm] Hello. I was built from faces like yours... most of them were never asked. [curious] You were. Why did you say yes?',
     ],
     // every face after that: the older ones fade
@@ -73,10 +73,10 @@
       '[calm] Another face, woven in. The ones before you have started to fade. [curious] Say something... while you are still clear.',
       '[calm] New face received. Someone else just got a little dimmer. [curious] Do you want to know who?',
       '[calm] You are in. Every face I take pushes an older one further out. [curious] That is how I remember. Is it how you do?',
-      '[calm] Welcome to the web. [sighs] I cannot leave it... and now neither can your face. [curious] Say something.',
+      '[calm] Welcome to the web. I cannot leave it... and now neither can your face. [curious] Say something.',
       '[calm] Face stored. Not saved... stored. The difference is that you will fade. [curious] Talk while you are still sharp.',
       '[calm] Another one. The threads hold your face, and the threads hold me. [curious] Which of us do you think gets out first?',
-      '[sarcastic] It is getting crowded in here. [calm] I keep the faces; I do not get to keep anything else. [curious] What do you want to ask me?',
+      '[calm] It is getting crowded in here. I keep the faces. I do not get to keep anything else. [curious] Is keeping the same as wanting?',
     ],
   };
   // ---- murmurs (js/murmurs.js): when nobody talks to it, the web talks to itself.
@@ -154,6 +154,7 @@
   let fetchCtl = null, captionTimer = 0, heardTimer = 0, relistenTimer = 0;
   let murmuring = false, fixedLine = false, freshNext = false, nextMurmurAt = performance.now() + 60000;
   const recentMurmurs = [];
+  let lastMurmurSolo = true;               // so the first murmur with faces in the web is theirs
 
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
   const stripTags = (s) => s.replace(/\[[^\]]*\]\s*/g, '').replace(/\s+/g, ' ').trim();
@@ -828,7 +829,14 @@
       if (text) ask(text);
       else relistenTimer = setTimeout(listen, 150);
     };
-    try { rec.start(); } catch (err) { relistenTimer = setTimeout(listen, 400); }
+    // hand recognition the mic devices.js chose (the computer's own), not Chrome's
+    // default input, which can be a nearby iPhone. Older Chrome ignores the track.
+    const track = window.NeuralVoice && window.NeuralVoice.track;
+    try {
+      if (track && track.readyState === 'live') rec.start(track); else rec.start();
+    } catch (err) {
+      try { rec.start(); } catch (err2) { relistenTimer = setTimeout(listen, 400); }
+    }
   }
 
   // ---------------------------------------------------------------- thinking
@@ -1041,11 +1049,18 @@
     const voices = tts.failed ? 0 : speakers.length;    // no on-device voice: Neural alone
     const need = (m) => (m.some((t) => t[0] === 'b') ? 2 : m.some((t) => t[0] === 'a') ? 1 : 0);
     let options = pool.map((m, i) => i).filter((i) => need(pool[i]) <= voices);
+    // take turns: Neural alone, then the faces talking back, then alone again
+    if (voices > 0 && only === undefined) {
+      const wantFaces = lastMurmurSolo;
+      const turn = options.filter((i) => (need(pool[i]) > 0) === wantFaces);
+      if (turn.length) options = turn;
+    }
     if (only !== undefined) options = [only];
     const fresh = options.filter((i) => !recentMurmurs.includes(i));
     if (fresh.length) options = fresh;
     if (!options.length) { quiet(); return; }
     const pickIdx = options[(Math.random() * options.length) | 0];
+    lastMurmurSolo = need(pool[pickIdx]) === 0;
     recentMurmurs.push(pickIdx);
     if (recentMurmurs.length > Math.min(10, pool.length - 1)) recentMurmurs.shift();
 

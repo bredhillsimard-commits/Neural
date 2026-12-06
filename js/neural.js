@@ -9,7 +9,7 @@
     bgLayer   far neurons, knitted in double-size stitches (pixel depth of field)
     fgLayer   the 8 main neurons, knitted in three bone tones; revealed row by
               row from the bottom on load, like casting on
-    dyn       all yellow activity (signals, lit branches, glows, sparks, static)
+    dyn       all electric-blue activity (signals, lit branches, glows, sparks, static)
               drawn at one pixel per stitch, then scaled up and masked into
               stitch cells so the light sits *in* the knit
     cursor    a small stitch reticle
@@ -29,11 +29,14 @@
   const MAIN_COUNT = 8;
   const BG_COUNT = 16;
   const STITCH = 6;                 // CSS px per stitch at the reference scale
-  const Y = '255,206,38';           // signal yellow
+  const Y = '44,124,255';          // signal electric blue
 
-  // the scarf is black and bone; three bone tones give the stitched cells form
-  const TONES = ['#625460', '#a89aa0', '#ece4d9'];
-  const TONE_BG = '#261f24';
+  // the scarf is navy and cream (measured from photos of the finished piece):
+  // the screen is knitted edge to edge in navy, the network in three creams
+  const TONES = ['#8a8476', '#c9c0ae', '#eee7d5'];
+  const TONE_BG = '#2a325c';                  // far layer: a lighter navy, like floats seen through
+  const YARN_NAVY = '#1a2042';                // the background yarn
+  const YARN_GAP = '#0d1125';                 // the shadow between stitches
 
   // palettes for the hidden organic render that gets read back into stitches
   const FG_PAL = {
@@ -61,7 +64,7 @@
   let rng = Math.random;
   let neurons = [], bgNeurons = [], synapses = [], mainBranches = [];
   let grid = [], CELL = 26, gridCols = 0, gridRows = 0;
-  let fgLayer, bgLayer, dyn, dctx, trail, tctx, up, uctx, cellMask;
+  let fgLayer, bgLayer, backLayer, dyn, dctx, trail, tctx, up, uctx, cellMask;
   let impulses = [], sparks = [];
   const active = new Set();
   const hits = [];
@@ -80,7 +83,7 @@
   const FACE_MAX = 3;                        // drifting at once, in conversation
   const FACE_IDLE = 2;                       // ...and while nobody is talking to it
   const FACE_FADE = 1700;                    // ms to surface / to come apart
-  const FACE_BLACK = '#0d0a0c';
+  const FACE_BLACK = '#121731';
   let people = [];                           // newest first: { grid, list, jaw, weight, canvases... }
   let faces = [];                            // copies currently in the network
   let facesOn = false, nextFaceAt = 0, added = 0;
@@ -130,11 +133,11 @@
   const glowSprite = (() => {
     const s = 128, c = makeCanvas(s, s), g = c.getContext('2d');
     const grd = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
-    grd.addColorStop(0, 'rgba(255,252,228,1)');
-    grd.addColorStop(0.12, 'rgba(255,226,110,0.9)');
-    grd.addColorStop(0.35, 'rgba(255,196,24,0.28)');
-    grd.addColorStop(0.7, 'rgba(255,170,0,0.06)');
-    grd.addColorStop(1, 'rgba(255,160,0,0)');
+    grd.addColorStop(0, 'rgba(214,236,255,1)');
+    grd.addColorStop(0.12, 'rgba(92,166,255,0.9)');
+    grd.addColorStop(0.35, 'rgba(36,112,255,0.3)');
+    grd.addColorStop(0.7, 'rgba(18,82,240,0.07)');
+    grd.addColorStop(1, 'rgba(10,60,230,0)');
     g.fillStyle = grd;
     g.fillRect(0, 0, s, s);
     return c;
@@ -448,6 +451,22 @@
     roundRectPath(g, gap / 2, gap / 2, Cd - gap, Cd - gap, Math.max(0.5, Cd * 0.14));
     g.fill();
     cellMask = uctx.createPattern(m, 'repeat');
+
+    // the navy ground: every cell a stitch, darker toward the edges
+    backLayer = makeCanvas(canvas.width, canvas.height);
+    const b = backLayer.getContext('2d');
+    b.fillStyle = YARN_GAP;
+    b.fillRect(0, 0, backLayer.width, backLayer.height);
+    b.fillStyle = b.createPattern(makeStitch(Cd, YARN_NAVY, 0.3), 'repeat');
+    b.fillRect(0, 0, backLayer.width, backLayer.height);
+    const vw = backLayer.width, vh = backLayer.height;
+    const v = b.createRadialGradient(vw * 0.6, vh * 0.58, 0, vw * 0.6, vh * 0.58, Math.hypot(vw, vh) * 0.62);
+    v.addColorStop(0, 'rgba(6,8,20,0)');
+    v.addColorStop(0.55, 'rgba(6,8,20,0.18)');
+    v.addColorStop(1, 'rgba(6,8,20,0.62)');
+    b.fillStyle = v;
+    b.fillRect(0, 0, vw, vh);
+    gScratch = makeCanvas(canvas.width, canvas.height);
   }
 
   // ---------------------------------------------------------------- faces
@@ -455,7 +474,7 @@
   // and each face before it fades a little more every time someone new is
   // added, dropping stitches and light until it is gone. The faces drift through
   // the network behind the branches: each one surfaces stitch by stitch from the
-  // centre out, crawls slowly along an axon, then comes apart into yellow stitches.
+  // centre out, crawls slowly along an axon, then comes apart into blue stitches.
 
   // stitch everything a face needs to be drawn: whole, or speaking (jaw dropped)
   function analyseFace(grid) {
@@ -664,7 +683,7 @@
   }
 
   // in the activity layer: the edge where stitches arrive or come apart burns
-  // yellow, and the faces warm faintly while anyone is speaking
+  // blue, and the faces warm faintly while anyone is speaking
   function drawFaceGlow() {
     if (!faces.length) return;
     dctx.imageSmoothingEnabled = false;            // the glow is already one pixel per stitch
@@ -1017,8 +1036,120 @@
     rootStyle.setProperty('--activity', activity.toFixed(3));
   }
 
+  // ---------------------------------------------------------------- glitches
+  // The loom sometimes misfires, and the scarf is not perfect; neither is this.
+  // Rare, brief, and in the language of knitting: a carriage slip (rows jump
+  // sideways), a skipped needle (a row knits as bare navy), a float error (a
+  // patch knits in the other yarn), a ladder (a dropped stitch runs down a
+  // column, then is picked up), a loose thread, a frame that hangs, a title
+  // that tears. More often while it is thinking. ?glitch=off turns them off.
+  const GLITCH_ON = new URLSearchParams(location.search).get('glitch') !== 'off';
+  const GLITCH_GAP = [2600, 8500];            // ms between misfires
+  const CREAM = '236,229,211';
+  const LIME = '196,212,62';                  // the scarf's waste-yarn line
+  let glitches = [], nextGlitch = 5000, hangUntil = 0, gScratch = null;
+  const titleEl = document.querySelector('.title');
+
+  function pickWeighted(list) {
+    let r = Math.random() * list.reduce((a, [, w]) => a + w, 0);
+    for (const [k, w] of list) { if ((r -= w) < 0) return k; }
+    return list[0][0];
+  }
+
+  function spawnGlitch(kind) {
+    const k = kind || pickWeighted([['slip', 34], ['skip', 14], ['flip', 14], ['ladder', 12], ['thread', 10], ['hang', 9], ['title', 7]]);
+    const row = () => (Math.random() * gh) | 0, col = () => (Math.random() * gw) | 0;
+    if (k === 'slip') {
+      const n = Math.random() < 0.3 ? 2 + ((Math.random() * 3) | 0) : 1;    // sometimes a stutter
+      for (let i = 0; i < n; i++) {
+        glitches.push({ k, t0: now + i * M(40, 140), life: M(70, 320), y: row(), h: 1 + ((Math.random() * 9) | 0),
+          dx: (Math.random() < 0.5 ? -1 : 1) * (1 + ((Math.random() * 14) | 0)) });
+      }
+    } else if (k === 'skip') {
+      const n = 1 + ((Math.random() * 3) | 0), y = row(), full = Math.random() < 0.5;
+      for (let i = 0; i < n; i++) {
+        const w = full ? gw : 8 + ((Math.random() * gw * 0.4) | 0);
+        glitches.push({ k, t0: now, life: M(60, 240), y: y + i * (2 + ((Math.random() * 6) | 0)), x0: full ? 0 : col(), w });
+      }
+    } else if (k === 'flip') {
+      glitches.push({ k, t0: now, life: M(90, 520), x: col(), y: row(), w: 3 + ((Math.random() * 18) | 0), h: 2 + ((Math.random() * 8) | 0) });
+    } else if (k === 'ladder') {
+      glitches.push({ k, t0: now, life: M(3500, 7500), x: col(), y: (Math.random() * gh * 0.6) | 0, speed: M(6, 22), max: (gh * M(0.15, 0.45)) | 0 });
+    } else if (k === 'thread') {
+      glitches.push({ k, t0: now, life: M(4000, 9000), x: Math.random() * canvas.width, y: Math.random() * canvas.height * 0.7,
+        len: M(80, 260) * DPR, seed: Math.random() * 10, lime: Math.random() < 0.3 });
+    } else if (k === 'hang') {
+      hangUntil = now + M(140, 650);
+    } else if (k === 'title' && titleEl) {
+      titleEl.style.setProperty('--gx', `${(Math.random() < 0.5 ? -1 : 1) * M(4, 18)}px`);
+      titleEl.classList.add('is-glitch');
+      setTimeout(() => titleEl.classList.remove('is-glitch'), M(90, 280));
+    }
+  }
+
+  function drawGlitches() {
+    if (!GLITCH_ON) return;
+    if (reveal >= 1 && now >= nextGlitch) {
+      spawnGlitch();
+      nextGlitch = now + M(GLITCH_GAP[0], GLITCH_GAP[1]) * (thinking ? 0.45 : 1);
+    }
+    glitches = glitches.filter((g) => now < g.t0 + g.life);
+    if (!glitches.length) return;
+    const Wd = canvas.width;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    for (const g of glitches) {
+      if (now < g.t0) continue;
+      const p = (now - g.t0) / g.life;
+      if (g.k === 'slip') {
+        const y = g.y * Cd, h = Math.min(g.h * Cd, canvas.height - y), dx = g.dx * Cd;
+        if (h <= 0) continue;
+        const s = gScratch.getContext('2d');
+        s.clearRect(0, 0, Wd, h);
+        s.drawImage(canvas, 0, y, Wd, h, 0, 0, Wd, h);
+        ctx.drawImage(gScratch, 0, 0, Wd, h, dx, y, Wd, h);
+        ctx.drawImage(gScratch, 0, 0, Wd, h, dx - Math.sign(dx) * Wd, y, Wd, h);   // wraps round, like the bed
+      } else if (g.k === 'skip') {
+        ctx.drawImage(backLayer, g.x0 * Cd, g.y * Cd, g.w * Cd, Cd, g.x0 * Cd, g.y * Cd, g.w * Cd, Cd);
+      } else if (g.k === 'flip') {
+        ctx.globalCompositeOperation = 'difference';               // navy <-> cream: the other yarn,
+        ctx.fillStyle = cellMask;                                   // stitch by stitch, gaps kept
+        ctx.fillRect(g.x * Cd, g.y * Cd, g.w * Cd, g.h * Cd);
+        ctx.globalCompositeOperation = 'source-over';
+      } else if (g.k === 'ladder') {
+        const run = Math.min(g.max, ((now - g.t0) / 1000) * g.speed);
+        const a = p > 0.85 ? (1 - p) / 0.15 : 1;                    // picked up again
+        ctx.globalAlpha = a;
+        ctx.fillStyle = YARN_GAP;
+        ctx.fillRect(g.x * Cd, g.y * Cd, Cd, run * Cd);
+        ctx.fillRect(g.x * Cd - Cd * 0.25, g.y * Cd, Cd * 1.5, run * Cd);   // the column opens up
+        ctx.fillStyle = `rgba(${CREAM},0.78)`;                    // the floats left across the gap
+        const rh = Math.max(1, Math.round(Cd * 0.16));
+        for (let r = 0; r < run; r++) ctx.fillRect(g.x * Cd - Cd * 0.35, (g.y + r) * Cd + Cd * 0.42, Cd * 1.7, rh);
+        ctx.fillStyle = `rgba(${CREAM},0.9)`;                     // the loose loop at the bottom of the run
+        ctx.beginPath();
+        ctx.arc(g.x * Cd + Cd * 0.5, (g.y + run) * Cd, Cd * 0.42, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      } else if (g.k === 'thread') {
+        const a = Math.min(1, p / 0.1, (1 - p) / 0.15);
+        ctx.strokeStyle = `rgba(${g.lime ? LIME : CREAM},${0.85 * a})`;
+        ctx.lineWidth = Math.max(1.5, Cd * 0.5);
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        for (let i = 0; i <= 18; i++) {
+          const f = i / 18;
+          const x = g.x + Math.sin(f * 4 + g.seed + now * 0.0011) * Cd * 2.2 * f + f * f * Cd * 4;
+          const y = g.y + g.len * f;
+          if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y);
+        }
+        ctx.stroke();
+      }
+    }
+  }
+
   // ---------------------------------------------------------------- frame
   function frame(t) {
+    if (t < hangUntil) { last = t; requestAnimationFrame(frame); return; }   // the machine hangs
     const dt = Math.min(0.05, last ? (t - last) / 1000 : 0.016);
     last = t;
     now = t;
@@ -1060,7 +1191,7 @@
     // compose: far knit, near knit (cast on from the bottom), light
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalCompositeOperation = 'source-over';
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(backLayer, 0, 0);
     ctx.globalAlpha = 0.9 * rv;
     ctx.drawImage(bgLayer, 0, 0);
     ctx.globalAlpha = 1;
@@ -1073,6 +1204,7 @@
     ctx.globalCompositeOperation = 'lighter';
     ctx.drawImage(up, 0, 0);
     ctx.globalCompositeOperation = 'source-over';
+    drawGlitches();
     drawCursor(dt);
     hud(dt);
 
@@ -1130,6 +1262,7 @@
   });
 
   window.Neural = {
+    glitch(kind) { spawnGlitch(kind); },      // for tuning: Neural.glitch('ladder')
     setVoice(level) {
       voice = clamp(level || 0, 0, 1);
     },

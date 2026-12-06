@@ -28,6 +28,7 @@ ELEVEN_API = "https://api.elevenlabs.io/v1/text-to-speech"
 ELEVEN_DEFAULT_MODEL = "eleven_v4_turbo"           # fastest to first word; takes audio tags
 ELEVEN_DEFAULT_VOICE = "pNInz6obpgDQGcFmaJgB"      # Adam: firm, level, neutral American (Daniel, British: onwK4e9ZLuTAKqWW03F9)
 ELEVEN_DEFAULT_STABILITY = "1.0"                   # most stable: flat, controlled, machine-like delivery
+ELEVEN_DEFAULT_SPEED = "0.9"                       # a little slower: measured, a process reporting itself
 ELEVEN_FORMAT = "mp3_44100_128"
 
 # Neural's fixed lines (welcomes, idle murmurs) are voiced once and kept here,
@@ -42,11 +43,16 @@ def eleven_config():
         stability = float(os.environ.get("ELEVENLABS_STABILITY", "") or ELEVEN_DEFAULT_STABILITY)
     except ValueError:
         stability = 0.5
+    try:
+        speed = min(1.2, max(0.7, float(os.environ.get("ELEVENLABS_SPEED", "") or ELEVEN_DEFAULT_SPEED)))
+    except ValueError:
+        speed = 1.0
     return {
         "key": os.environ.get("ELEVENLABS_API_KEY", ""),
         "model": os.environ.get("ELEVENLABS_MODEL", "") or ELEVEN_DEFAULT_MODEL,
         "voice": voice,
         "stability": stability,
+        "speed": speed,
     }
 
 
@@ -56,7 +62,7 @@ def eleven_speak(text):
     body = json.dumps({
         "text": text,
         "model_id": cfg["model"],
-        "voice_settings": {"stability": cfg["stability"]},
+        "voice_settings": {"stability": cfg["stability"], "speed": cfg["speed"]},
     }).encode("utf-8")
     # word timings if the model offers them; otherwise plain audio
     for suffix in ("/with-timestamps", ""):
@@ -207,7 +213,7 @@ class Handler(SimpleHTTPRequestHandler):
         cached = None
         if data.get("cache") is True:
             cfg = eleven_config()
-            key = hashlib.sha256(f"{cfg['model']}|{cfg['voice']}|{cfg['stability']}|{text}".encode("utf-8")).hexdigest()
+            key = hashlib.sha256(f"{cfg['model']}|{cfg['voice']}|{cfg['stability']}|{cfg['speed']}|{text}".encode("utf-8")).hexdigest()
             cached = VOICE_CACHE / f"{key}.json"
             if cached.is_file():
                 try:

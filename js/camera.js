@@ -8,7 +8,7 @@
 
     countdown  3 · 2 · 1, with ticks, so they can hold still
     shutter    a full-screen flash and a mechanical click; the frame freezes
-    encoding   the face re-knits row by row in yellow and settles into bone,
+    encoding   the face re-knits row by row in blue and settles into bone,
                while the readout types what's happening
     release    the panel fades and the face surfaces in the network at once
 
@@ -25,8 +25,8 @@
   const COLS = 32, ROWS = 40;          // stitches across / down
   const CELL = 8;                      // preview stitch size, css px
   // cell values 1..4, same palette as the network
-  const TONES = ['#0d0a0c', '#625460', '#a89aa0', '#ece4d9'];
-  const YELLOW = '#ffce26';
+  const TONES = ['#121731', '#8a8476', '#c9c0ae', '#eee7d5'];   // navy + the three creams (as in neural.js)
+  const YELLOW = '#3a7cff';   // the signal colour (electric blue)
 
   const panel = document.getElementById('cam');
   const frame = panel.querySelector('.cam__frame');
@@ -124,7 +124,7 @@
     return { cols: COLS, rows: ROWS, cells };
   }
 
-  // draw the grid as stitches. `scanAt` (0..ROWS, optional): a yellow band
+  // draw the grid as stitches. `scanAt` (0..ROWS, optional): a blue band
   // passing down over the face; the face itself always stays visible.
   function render(grid, scanAt = -10) {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -143,7 +143,7 @@
         const v = grid ? grid.cells[i] : 0;
         if (burning && v) pctx.fillStyle = YELLOW;
         else if (v) pctx.fillStyle = TONES[v - 1];
-        else pctx.fillStyle = inside[i] ? 'rgba(233,225,214,0.07)' : 'rgba(233,225,214,0.025)';
+        else pctx.fillStyle = inside[i] ? 'rgba(238,231,213,0.07)' : 'rgba(238,231,213,0.025)';
         pctx.beginPath();
         if (pctx.roundRect) pctx.roundRect(x * CELL + gap / 2, y * CELL + gap / 2, CELL - gap, CELL - gap, r);
         else pctx.rect(x * CELL + gap / 2, y * CELL + gap / 2, CELL - gap, CELL - gap);
@@ -380,7 +380,7 @@
     setReadout(['SUBJECT · ACQUIRED', 'FRAME FROZEN · CAMERA OFF', '']);
     await sleep(420);
 
-    // encoding: one yellow pass down over the frozen face, row by row
+    // encoding: one blue pass down over the frozen face, row by row
     panel.classList.add('is-encoding');
     note.textContent = 'knitting you in.';
     const t0 = performance.now(), dur = 1100;

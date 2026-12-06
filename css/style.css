@@ -31,10 +31,10 @@
 }
 
 :root {
-  --bone: #e9e1d6;
-  --bone-dim: rgba(233, 225, 214, 0.55);
-  --bone-faint: rgba(233, 225, 214, 0.42);
-  --yellow: #ffce26;
+  --bone: #eee7d5;   /* the cream yarn */
+  --bone-dim: rgba(238, 231, 213, 0.55);
+  --bone-faint: rgba(238, 231, 213, 0.42);
+  --yellow: #3a7cff;   /* the signal colour: electric blue */
   --activity: 0;
   --serif: 'Instrument Serif', 'Times New Roman', Georgia, serif;
   --mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
@@ -46,14 +46,14 @@
 html, body {
   height: 100%;
   overflow: hidden;
-  background: #000;
+  background: #0d1125;
   color: var(--bone);
 }
 
-/* black, with a faint warm depth behind the network (as in the reference) */
+/* the navy yarn (the canvas knits over this once it starts) */
 body {
   background:
-    radial-gradient(110% 85% at 74% 64%, #1c1216 0%, #0b0709 46%, #000 100%);
+    radial-gradient(110% 85% at 60% 58%, #1a2042 0%, #121732 46%, #0b0e20 100%);
 }
 
 #net {
@@ -70,7 +70,7 @@ body {
   position: fixed;
   inset: 0;
   pointer-events: none;
-  background: radial-gradient(ellipse at center, transparent 42%, rgba(0, 0, 0, 0.78) 100%);
+  background: radial-gradient(ellipse at center, transparent 42%, rgba(6, 8, 20, 0.78) 100%);
 }
 
 /* ---------- title ---------- */
@@ -93,7 +93,7 @@ body {
   position: absolute;
   inset: -30% -18% -75%;
   z-index: -1;
-  background: radial-gradient(closest-side, rgba(0, 0, 0, 0.72), rgba(0, 0, 0, 0.35) 55%, transparent);
+  background: radial-gradient(closest-side, rgba(6, 8, 20, 0.72), rgba(6, 8, 20, 0.35) 55%, transparent);
   filter: blur(6px);
 }
 
@@ -105,8 +105,8 @@ body {
   letter-spacing: -0.02em;
   color: var(--bone);
   text-shadow:
-    0 0 calc(12px + 48px * var(--activity)) rgba(255, 206, 38, calc(0.06 + 0.4 * var(--activity))),
-    0 2px 18px rgba(0, 0, 0, 0.7);
+    0 0 calc(12px + 48px * var(--activity)) rgba(58, 124, 255, calc(0.06 + 0.4 * var(--activity))),
+    0 2px 18px rgba(6, 8, 20, 0.7);
   opacity: 0;
   animation: rise 2.4s cubic-bezier(0.2, 0.7, 0.1, 1) 0.5s forwards;
 }
@@ -125,7 +125,7 @@ body {
   font-size: clamp(1rem, 1.6vw, 1.35rem);
   line-height: 1.35;
   color: var(--bone-dim);
-  text-shadow: 0 1px 12px rgba(0, 0, 0, 0.9);
+  text-shadow: 0 1px 12px rgba(6, 8, 20, 0.9);
   opacity: 0;
   animation: rise 2s ease 1.5s forwards;
   transition: color 0.4s;
@@ -160,11 +160,11 @@ body {
   font-weight: 300;
   font-size: 0.72rem;
   letter-spacing: 0.06em;
-  color: rgba(233, 225, 214, 0.45);
+  color: rgba(238, 231, 213, 0.45);
   pointer-events: none;
   transition: color 0.3s;
 }
-.heard.is-final { color: rgba(233, 225, 214, 0.75); }
+.heard.is-final { color: rgba(238, 231, 213, 0.75); }
 
 /* ---------- hud ---------- */
 
@@ -199,7 +199,7 @@ body {
   white-space: nowrap;
   direction: rtl;           /* newest bits stay visible on the right */
   text-align: left;
-  color: rgba(255, 206, 38, 0.72);
+  color: rgba(58, 124, 255, 0.72);
   letter-spacing: 0.12em;
 }
 
@@ -229,9 +229,9 @@ body {
   align-items: center;
   gap: 0.75em;
   padding: 0.6em 1.05em 0.6em 0.9em;
-  border: 1px solid rgba(233, 225, 214, 0.22);
+  border: 1px solid rgba(238, 231, 213, 0.22);
   border-radius: 999px;
-  background: rgba(0, 0, 0, 0.35);
+  background: rgba(6, 8, 20, 0.35);
   font: inherit;
   letter-spacing: inherit;
   text-transform: inherit;
@@ -243,20 +243,20 @@ body {
 
 .talk:hover,
 .talk:focus-visible {
-  border-color: rgba(255, 206, 38, 0.6);
+  border-color: rgba(58, 124, 255, 0.6);
   color: var(--bone);
   outline: none;
 }
 
 .talk[data-state="listening"],
 .talk[data-state="speaking"] {
-  border-color: rgba(255, 206, 38, 0.7);
+  border-color: rgba(58, 124, 255, 0.7);
   color: var(--yellow);
-  box-shadow: 0 0 calc(4px + 22px * var(--voice, 0)) rgba(255, 206, 38, calc(0.12 + 0.5 * var(--voice, 0)));
+  box-shadow: 0 0 calc(4px + 22px * var(--voice, 0)) rgba(58, 124, 255, calc(0.12 + 0.5 * var(--voice, 0)));
 }
 
 .talk[data-state="thinking"] {
-  border-color: rgba(255, 206, 38, 0.5);
+  border-color: rgba(58, 124, 255, 0.5);
   color: var(--bone);
   animation: think 0.9s ease-in-out infinite;
 }
@@ -264,7 +264,7 @@ body {
 .talk[data-state="starting"] { color: var(--bone); }
 .talk[data-state="blocked"] { opacity: 0.55; }
 
-@keyframes think { 50% { border-color: rgba(255, 206, 38, 0.15); } }
+@keyframes think { 50% { border-color: rgba(58, 124, 255, 0.15); } }
 
 .hud__actions {
   display: inline-flex;
@@ -289,7 +289,7 @@ body {
 .facebtn:hover,
 .facebtn:focus-visible {
   color: var(--bone);
-  border-color: rgba(233, 225, 214, 0.22);
+  border-color: rgba(238, 231, 213, 0.22);
   outline: none;
 }
 
@@ -302,7 +302,7 @@ body {
   display: grid;
   place-items: center;
   padding: 16px;
-  background: rgba(0, 0, 0, 0.74);
+  background: rgba(6, 8, 20, 0.74);
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
   opacity: 0;
@@ -340,14 +340,14 @@ body {
 .cam__frame {
   position: relative;
   padding: 10px;
-  border: 1px solid rgba(233, 225, 214, 0.16);
+  border: 1px solid rgba(238, 231, 213, 0.16);
   border-radius: 6px;
-  background: rgba(0, 0, 0, 0.45);
+  background: rgba(6, 8, 20, 0.45);
   transition: box-shadow 0.35s ease, border-color 0.35s ease;
 }
 .cam.is-flash .cam__frame {
   border-color: var(--yellow);
-  box-shadow: 0 0 60px rgba(255, 206, 38, 0.45);
+  box-shadow: 0 0 60px rgba(58, 124, 255, 0.45);
 }
 
 .cam__preview {
@@ -385,7 +385,7 @@ body {
 
 .cam__btn {
   padding: 0.8em 1.3em;
-  border: 1px solid rgba(233, 225, 214, 0.25);
+  border: 1px solid rgba(238, 231, 213, 0.25);
   border-radius: 999px;
   background: transparent;
   font-family: var(--mono);
@@ -398,12 +398,12 @@ body {
 }
 .cam__btn:hover,
 .cam__btn:focus-visible {
-  border-color: rgba(255, 206, 38, 0.6);
+  border-color: rgba(58, 124, 255, 0.6);
   color: var(--bone);
   outline: none;
 }
 .cam__btn--primary {
-  border-color: rgba(255, 206, 38, 0.75);
+  border-color: rgba(58, 124, 255, 0.75);
   color: var(--yellow);
 }
 .cam__btn:disabled {
@@ -417,7 +417,7 @@ body {
   position: absolute;
   inset: -7px;
   pointer-events: none;
-  --c: rgba(255, 206, 38, 0.85);
+  --c: rgba(58, 124, 255, 0.85);
   --l: 22px;
   background:
     linear-gradient(var(--c), var(--c)) top left / var(--l) 2px no-repeat,
@@ -446,8 +446,8 @@ body {
   right: 10px;
   top: 10px;
   height: 2px;
-  background: linear-gradient(90deg, transparent, rgba(255, 206, 38, 0.9) 20%, rgba(255, 206, 38, 0.9) 80%, transparent);
-  box-shadow: 0 0 14px 2px rgba(255, 206, 38, 0.35);
+  background: linear-gradient(90deg, transparent, rgba(58, 124, 255, 0.9) 20%, rgba(58, 124, 255, 0.9) 80%, transparent);
+  box-shadow: 0 0 14px 2px rgba(58, 124, 255, 0.35);
   opacity: 0;
   pointer-events: none;
 }
@@ -471,7 +471,7 @@ body {
   font-size: 7rem;
   line-height: 1;
   color: var(--yellow);
-  text-shadow: 0 0 30px rgba(255, 206, 38, 0.6), 0 2px 18px rgba(0, 0, 0, 0.9);
+  text-shadow: 0 0 30px rgba(58, 124, 255, 0.6), 0 2px 18px rgba(6, 8, 20, 0.9);
   pointer-events: none;
 }
 .cam__count.is-pop { animation: pop 0.65s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
@@ -483,10 +483,10 @@ body {
 }
 
 .cam.is-encoding .cam__frame {
-  border-color: rgba(255, 206, 38, 0.6);
-  box-shadow: 0 0 40px rgba(255, 206, 38, 0.25);
+  border-color: rgba(58, 124, 255, 0.6);
+  box-shadow: 0 0 40px rgba(58, 124, 255, 0.25);
 }
-.cam.is-done .cam__frame { border-color: rgba(233, 225, 214, 0.35); }
+.cam.is-done .cam__frame { border-color: rgba(238, 231, 213, 0.35); }
 
 /* the machine's running commentary */
 .cam__readout {
@@ -499,7 +499,7 @@ body {
   letter-spacing: 0.14em;
   text-align: center;
   white-space: pre;
-  color: rgba(255, 206, 38, 0.78);
+  color: rgba(58, 124, 255, 0.78);
 }
 
 /* the shutter */
@@ -558,4 +558,17 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .title, .subtitle, .hud { animation-duration: 0.01s; }
   .hint::before { animation: none; }
+}
+
+/* a misfire: the title tears sideways for a moment, split into the two yarns
+   and the signal blue (js/neural.js, spawnGlitch 'title') */
+.title.is-glitch {
+  translate: var(--gx, 8px) 0;
+  text-shadow:
+    calc(var(--gx, 8px) * -1.4) 0 0 rgba(58, 124, 255, 0.85),
+    calc(var(--gx, 8px) * 0.9) 1px 0 rgba(26, 32, 66, 0.95);
+  clip-path: polygon(0 0, 100% 0, 100% 38%, 96% 38%, 96% 52%, 100% 52%, 100% 100%, 0 100%, 0 63%, 4% 63%, 4% 47%, 0 47%);
+}
+@media (prefers-reduced-motion: reduce) {
+  .title.is-glitch { translate: none; clip-path: none; }
 }
