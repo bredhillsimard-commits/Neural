@@ -428,7 +428,64 @@
   //      improvised every time (no tune is ever repeated, none is borrowed),
   //      rendered here for free and played clean (no robot chain), so it
   //      sounds like a person; the uncanny part is who is doing it.
+  // Ben's own whistling (audio/whistle-N.m4a), cut at his pauses into short
+  // phrases. Each time Neural whistles it plays one or two of them, nudged a
+  // little higher or lower, so it never repeats exactly: a machine whistling a
+  // tune it learned from a person. Falls back to the synthesised whistle below.
+  const WHISTLES = [
+    { src: 'audio/whistle-1.m4a', phrases: [[2.54, 4.24], [5.44, 8.34], [9.62, 10.34], [10.92, 11.88]] },
+    { src: 'audio/whistle-2.m4a', phrases: [[1.18, 1.48], [1.78, 2.54], [3.52, 4.5], [6.7, 7.44], [7.78, 8.6], [9.04, 10.08]] },
+    { src: 'audio/whistle-3.m4a', phrases: [[1.58, 2.3], [2.94, 3.5], [6.12, 7.7], [9.68, 10.86], [11.2, 11.64], [13.02, 14.96]] },
+  ];
+  let whistleBufs = null;
+  function loadWhistles() {
+    if (!whistleBufs) {
+      whistleBufs = Promise.all(WHISTLES.map((w) => fetch(w.src)
+        .then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+        .then((b) => audioCtx.decodeAudioData(b))
+        .catch(() => null)));
+    }
+    return whistleBufs;
+  }
+  async function recordedWhistle() {
+    const bufs = await loadWhistles();
+    const ok = WHISTLES.map((w, i) => i).filter((i) => bufs[i]);
+    if (!ok.length) return null;
+    const r = ok[(Math.random() * ok.length) | 0], src = bufs[r], ph = WHISTLES[r].phrases;
+    let a = (Math.random() * ph.length) | 0, b = a;
+    while (b + 1 < ph.length && ph[b + 1][0] - ph[b][1] < 1.4 && Math.random() < 0.5) b++;   // carries on, sometimes
+    if (ph[b][1] - ph[a][0] < 0.6 && b + 1 < ph.length) b++;                                 // never just a chirp
+    const sr = src.sampleRate, pad = 0.08;
+    const s0 = Math.max(0, Math.floor((ph[a][0] - pad) * sr));
+    const s1 = Math.min(src.length, Math.ceil((ph[b][1] + pad) * sr));
+    const from = src.getChannelData(0);
+    let peak = 1e-4;
+    for (let i = s0; i < s1; i++) peak = Math.max(peak, Math.abs(from[i]));
+    const out = audioCtx.createBuffer(1, s1 - s0, sr), d = out.getChannelData(0);
+    const fade = Math.floor(0.03 * sr), gain = 0.45 / peak;
+    for (let i = 0; i < d.length; i++) {
+      const g = i < fade ? i / fade : i > d.length - fade ? (d.length - i) / fade : 1;
+      d[i] = from[s0 + i] * g * gain;
+    }
+    return out;
+  }
+
   function renderSound(entry) {
+    if (entry.sound === 'whistle') {
+      recordedWhistle()
+        .then((buf) => {
+          if (!buf) { renderSynth(entry); return; }
+          entry.buffer = buf;
+          entry.cents = Math.round((Math.random() - 0.5) * 140);    // a little higher or lower each time
+          pump();
+        })
+        .catch(() => renderSynth(entry));
+      return;
+    }
+    renderSynth(entry);
+  }
+
+  function renderSynth(entry) {
     const sr = audioCtx ? audioCtx.sampleRate : 44100;
     const hum = entry.sound === 'hum';
     const scale = [1, 9 / 8, 5 / 4, 3 / 2, 5 / 3, 2, 9 / 4];
