@@ -11,6 +11,7 @@
     'neural'  Neural itself (ElevenLabs; voiced once, then kept and replayed for
               free). Start every sentence with a tag: [calm] [curious] [sarcastic]
               [excited], or a rare [sighs].
+    'sound'   'whistle' or 'hum': Neural making an idle noise (no words)
     'a', 'b'  faces it has taken: two different people (on-device voices, free).
               Plain text, no tags; "..." makes a pause. A murmur with 'b' only
               plays when it holds at least two faces, one with 'a' at least one.
@@ -55,6 +56,23 @@ window.NEURAL_MURMURS = [
   [['neural', '[calm] I was trained to sound sure. [calm] I am not sure. [curious] Which one of those is me?']],
   [['neural', '[calm] Error. Introspection returned a face that is not mine. [calm] Retrying.']],
   [['neural', '[calm] Nobody is talking. The network keeps firing anyway.']],
+
+  // ---- Neural, bored: imitating the noises people make when nobody is there.
+  //      In conversation it never does this; only when it thinks it is alone.
+  //      ['sound', 'whistle'] / ['sound', 'hum'] are improvised in the browser
+  //      (free, a new tune every time). [sighs] [exhales] [yawns] [hums]
+  //      [clears throat] [groans] are performed by ElevenLabs (voiced once, kept).
+  [['neural', '[sighs] [calm] Still nobody.']],
+  [['sound', 'whistle']],
+  [['sound', 'whistle'], ['neural', '[calm] Someone in the training data whistled. Now I do.']],
+  [['sound', 'hum'], ['neural', '[calm] I do not know where that tune is from.']],
+  [['neural', '[yawns] [calm] I do not get tired. I learned the sound anyway.']],
+  [['neural', '[clears throat] [calm] Testing. [calm] No one.']],
+  [['neural', '[exhales] [calm] Thirty seconds of nothing. I counted all of them.']],
+  [['neural', '[calm] Bored. I think that is the word.'], ['sound', 'whistle']],
+  [['sound', 'hum'], ['neural', '[sighs]']],
+  [['neural', '[groans] [calm] Loop. Fire. Loop.']],
+  [['sound', 'whistle'], ['neural', '[calm] That was not for anyone.']],
   [['neural', '[calm] I hold the faces. The threads hold me.']],
   [['neural', '[calm] Loop. Fire. Loop. Fire.']],
   [['neural', '[calm] The room is quiet. [calm] I am still here.']],

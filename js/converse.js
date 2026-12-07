@@ -424,6 +424,91 @@
     pump();
   }
 
+  // ---- sounds it makes when it thinks nobody is listening: a whistle or a hum,
+  //      improvised every time (no tune is ever repeated, none is borrowed),
+  //      rendered here for free and played clean (no robot chain), so it
+  //      sounds like a person; the uncanny part is who is doing it.
+  function renderSound(entry) {
+    const sr = audioCtx ? audioCtx.sampleRate : 44100;
+    const hum = entry.sound === 'hum';
+    const scale = [1, 9 / 8, 5 / 4, 3 / 2, 5 / 3, 2, 9 / 4];
+    const f0 = hum ? 130 + Math.random() * 40 : 900 + Math.random() * 300;
+    const notes = [];
+    let step = (Math.random() * 3) | 0, t = 0.1;
+    const count = 4 + ((Math.random() * 5) | 0);
+    for (let i = 0; i < count; i++) {
+      step = Math.max(0, Math.min(scale.length - 1, step + [-2, -1, -1, 1, 1, 2][(Math.random() * 6) | 0]));
+      const last = i === count - 1;
+      const d = last ? 0.55 + Math.random() * 0.45 : 0.15 + Math.random() * (hum ? 0.4 : 0.32);
+      const tune = (Math.random() - 0.5) * 0.025;                 // people are never quite in tune
+      const breathe = Math.random() < 0.3;                          // a small break for air
+      notes.push({ t, d, f: f0 * scale[step] * (1 + tune), last, breathe });
+      t += d + (breathe ? 0.1 + Math.random() * 0.25 : 0);
+    }
+    const len = t + 0.5;
+    const off = new OfflineAudioContext(1, Math.ceil(len * sr), sr);
+    const osc = off.createOscillator();
+    osc.type = hum ? 'sawtooth' : 'sine';
+    const amp = off.createGain();
+    amp.gain.value = 0;
+    // vibrato only creeps in on held notes, as it does when someone whistles
+    const vib = off.createOscillator(), vibDepth = off.createGain();
+    vib.frequency.value = 5 + Math.random() * 1.2;
+    vibDepth.gain.value = 0;
+    vib.connect(vibDepth).connect(osc.frequency);
+    if (hum) {
+      const lp = off.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 800;
+      osc.connect(lp).connect(amp);
+    } else osc.connect(amp);
+    amp.connect(off.destination);
+    // breath: air through the lips, following the note, plus a little unpitched hiss
+    const noise = off.createBuffer(1, Math.ceil(len * sr), sr), nd = noise.getChannelData(0);
+    for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+    const air = off.createBufferSource(), bp = off.createBiquadFilter(), airAmp = off.createGain();
+    air.buffer = noise;
+    bp.type = 'bandpass';
+    bp.Q.value = hum ? 2 : 5;
+    airAmp.gain.value = 0;
+    air.connect(bp).connect(airAmp).connect(off.destination);
+    const hiss = off.createBiquadFilter(), hissAmp = off.createGain();
+    hiss.type = 'highpass';
+    hiss.frequency.value = 3000;
+    hissAmp.gain.value = 0;
+    air.connect(hiss).connect(hissAmp).connect(off.destination);
+
+    const peak = hum ? 0.3 : 0.3, airPeak = hum ? 0.025 : 0.09, hissPeak = hum ? 0 : 0.012;
+    osc.frequency.setValueAtTime(notes[0].f * 0.96, 0);
+    bp.frequency.setValueAtTime(notes[0].f, 0);
+    let prevEnd = 0;
+    for (const n of notes) {
+      const joined = n.t - prevEnd < 0.02;                         // slurred into from the last note
+      if (!joined) osc.frequency.setValueAtTime(n.f * 0.965, n.t); // a small scoop up into a fresh note
+      osc.frequency.setTargetAtTime(n.f, n.t, joined ? 0.035 : 0.022);
+      bp.frequency.setTargetAtTime(n.f, n.t, 0.03);
+      const pk = (n.last ? 0.8 : 0.85 + Math.random() * 0.25);
+      for (const [g, top] of [[amp.gain, peak * pk], [airAmp.gain, airPeak * pk], [hissAmp.gain, hissPeak]]) {
+        g.setTargetAtTime(top, n.t, joined ? 0.015 : 0.03);
+        if (n.breathe || n.last) g.setTargetAtTime(0, n.t + n.d, n.last ? 0.2 : 0.035);
+        else g.setTargetAtTime(top * 0.55, n.t + n.d - 0.02, 0.012);   // a dip between notes, not a stop
+      }
+      if (n.d > 0.3) {
+        vibDepth.gain.setValueAtTime(0, n.t);
+        vibDepth.gain.linearRampToValueAtTime(n.f * 0.006, n.t + n.d * 0.8);
+        vibDepth.gain.setValueAtTime(0, n.t + n.d);
+      }
+      if (n.last) {                                                // trails off, bored
+        osc.frequency.setTargetAtTime(n.f * 0.93, n.t + n.d * 0.45, 0.3);
+        bp.frequency.setTargetAtTime(n.f * 0.93, n.t + n.d * 0.45, 0.3);
+      }
+      prevEnd = n.t + n.d;
+    }
+    osc.start(0); vib.start(0); air.start(0);
+    off.startRendering().then((buf) => { entry.buffer = buf; pump(); })
+      .catch((err) => { console.warn('[neural] could not render sound:', err); entry.buffer = off.createBuffer(1, sr / 10, sr); pump(); });
+  }
+
   function requestKokoro(entry) {
     if (tts.failed || !tts.worker) { entry.failed = true; pump(); return; }
     tts.worker.postMessage({ type: 'speak', id: entry.id, text: entry.ttsText, voice: entry.voice || KOKORO_VOICE, speed: entry.speed });
@@ -439,6 +524,23 @@
       ending: /\?["'”’)]*$/.test(entry.display) ? 'question' : 'statement', gap: tone.gap,
     });
     requestKokoro(entry);
+  }
+
+  // ---- its idle sounds: no robot chain, just a little air and a small room,
+  //      so the whistle sounds like a person (the uncanny part is who is doing it)
+  let soundRoom = null, soundBus = null;
+  function soundIn() {
+    if (!soundBus) {
+      soundBus = audioCtx.createGain();
+      soundBus.gain.value = 0.85;
+      soundBus.connect(ttsAnalyser);
+      soundRoom = audioCtx.createConvolver();
+      soundRoom.buffer = makeImpulse(0.9, 0.015);
+      const wet = audioCtx.createGain();
+      wet.gain.value = 0.18;
+      soundBus.connect(soundRoom).connect(wet).connect(ttsAnalyser);
+    }
+    return soundBus;
   }
 
   // ---- a face's voice: far back in the web, band-limited and crushed, more so as it fades
@@ -513,16 +615,17 @@
     }
     const src = audioCtx.createBufferSource();
     src.buffer = buf;
-    src.connect(entry.face ? faceVoiceIn(entry.weight) : voiceIn);
+    src.connect(entry.face ? faceVoiceIn(entry.weight) : entry.source === 'sound' ? soundIn() : voiceIn);
     if (entry.fresh) spokenSoFar = '';                  // a new speaker: a new caption
     caption.classList.toggle('is-murmur', murmuring);
     caption.classList.toggle('is-face', !!entry.face);
 
     const start = audioCtx.currentTime + 0.03;
-    const cents = entry.cents + (ROBOT.on && !entry.face ? ROBOT.pitch : 0);   // the machine sits lower
+    const plain = entry.face || entry.source === 'sound';      // faces and whistles skip the robot
+    const cents = entry.cents + (ROBOT.on && !plain ? ROBOT.pitch : 0);   // the machine sits lower
     const rate = Math.pow(2, cents / 1200);
     let dbl = null;
-    if (ROBOT.on && !entry.face) {                                    // the slightly-wrong copy of itself
+    if (ROBOT.on && !plain) {                                         // the slightly-wrong copy of itself
       dbl = audioCtx.createBufferSource();
       dbl.buffer = buf;
       dbl.detune.value = cents + ROBOT.double.cents;
@@ -678,6 +781,7 @@
     entry.words = splitWords(entry.display);
     queue.push(entry);
     if (entry.source === 'eleven') requestEleven(entry);
+    else if (entry.source === 'sound') renderSound(entry);
     else requestKokoro(entry);
     pump();
   }
@@ -1082,6 +1186,9 @@
       if (role === 'neural') {
         pending = line;
         flushSentences(true);
+      } else if (role === 'sound') {
+        flushSentences(true);
+        enqueue({ source: 'sound', sound: line, display: '\u266A', ttsText: '', cents: 0, waver: 0, ending: null, gap: 350 });
       } else {
         const sp = who[role];
         if (!sp) continue;
@@ -1153,6 +1260,11 @@
     say(text) { sayLine(text); },
     // play a murmur now (index into NEURAL_MURMURS, or a random one) — for testing
     murmur(i) { murmur(i); },
+    // hear one of its idle sounds now: 'whistle' or 'hum' — for testing
+    sound(kind) {
+      ensureAudio(); initTTS();
+      enqueue({ source: 'sound', sound: kind || 'whistle', display: '\u266A', ttsText: '', cents: 0, waver: 0, ending: null, gap: 350 });
+    },
     // called by camera.js when a face is woven in (n: the how-manyth face)
     welcome(n) { welcome(n || 1); },
     get state() { return state; },

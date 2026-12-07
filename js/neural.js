@@ -1041,12 +1041,11 @@
   // Rare, brief, and in the language of knitting: a carriage slip (rows jump
   // sideways), a skipped needle (a row knits as bare navy), a float error (a
   // patch knits in the other yarn), a ladder (a dropped stitch runs down a
-  // column, then is picked up), a loose thread, a frame that hangs, a title
+  // column, then is picked up), a loose cream thread, a frame that hangs, a title
   // that tears. More often while it is thinking. ?glitch=off turns them off.
   const GLITCH_ON = new URLSearchParams(location.search).get('glitch') !== 'off';
-  const GLITCH_GAP = [2250, 7400];            // ms between misfires
+  const GLITCH_GAP = [1950, 6450];            // ms between misfires
   const CREAM = '236,229,211';
-  const LIME = '196,212,62';                  // the scarf's waste-yarn line
   let glitches = [], nextGlitch = 5000, hangUntil = 0, gScratch = null;
   const titleEl = document.querySelector('.title');
 
@@ -1077,7 +1076,7 @@
       glitches.push({ k, t0: now, life: M(3500, 7500), x: col(), y: (Math.random() * gh * 0.6) | 0, speed: M(6, 22), max: (gh * M(0.15, 0.45)) | 0 });
     } else if (k === 'thread') {
       glitches.push({ k, t0: now, life: M(4000, 9000), x: Math.random() * canvas.width, y: Math.random() * canvas.height * 0.7,
-        len: M(80, 260) * DPR, seed: Math.random() * 10, lime: Math.random() < 0.3 });
+        len: M(80, 260) * DPR, seed: Math.random() * 10 });
     } else if (k === 'hang') {
       hangUntil = now + M(140, 650);
     } else if (k === 'title' && titleEl) {
@@ -1132,7 +1131,7 @@
         ctx.globalAlpha = 1;
       } else if (g.k === 'thread') {
         const a = Math.min(1, p / 0.1, (1 - p) / 0.15);
-        ctx.strokeStyle = `rgba(${g.lime ? LIME : CREAM},${0.85 * a})`;
+        ctx.strokeStyle = `rgba(${CREAM},${0.85 * a})`;
         ctx.lineWidth = Math.max(1.5, Cd * 0.5);
         ctx.lineCap = 'round';
         ctx.beginPath();
