@@ -1044,7 +1044,7 @@
   // column, then is picked up), a loose thread, a frame that hangs, a title
   // that tears. More often while it is thinking. ?glitch=off turns them off.
   const GLITCH_ON = new URLSearchParams(location.search).get('glitch') !== 'off';
-  const GLITCH_GAP = [2600, 8500];            // ms between misfires
+  const GLITCH_GAP = [2250, 7400];            // ms between misfires
   const CREAM = '236,229,211';
   const LIME = '196,212,62';                  // the scarf's waste-yarn line
   let glitches = [], nextGlitch = 5000, hangUntil = 0, gScratch = null;
