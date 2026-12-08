@@ -90,7 +90,7 @@
   // Whistle and hum are the browser's own sounds; the rest are ElevenLabs tags
   // (voiced once, then cached by the server).
   const NOISES_PER_TALK = 2;
-  const NOISES = ['whistle', 'hum', '[sighs]', '[yawns]', '[exhales]', '[groans]', '[clears throat]'];
+  const NOISES = ['whistle', 'hum', '[sighs] ...', '[yawns] ...', '[exhales] ...', '[groans] ...', '[clears throat] ...'];   // ElevenLabs refuses a tag with no text: the '...' is the text
   // the faces' voices: cold, slow, flat. am_michael is the reference (low, and
   // the flattest of the American voices); af_heart is pitched down to sit with
   // it. Each person gets the next one in this list, so faces still differ.
@@ -1365,6 +1365,7 @@
     // also takes '[sighs]', '[yawns]', '[exhales]', '[groans]', '[clears throat]' (or 'sigh', 'yawn'...)
     sound(kind) {
       kind = kind || 'whistle';
+      if (murmuring) hush();                  // never on top of one already playing
       const tag = NOISES.find((n) => n === kind || n.includes(kind));
       if (tag && tag.startsWith('[')) { murmur(undefined, noiseScript(tag)); return; }
       ensureAudio(); initTTS();

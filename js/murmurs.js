@@ -70,7 +70,7 @@ window.NEURAL_MURMURS = [
   [['neural', '[clears throat] [calm] Testing. [calm] No one.']],
   [['neural', '[exhales] [calm] Thirty seconds of nothing. I counted all of them.']],
   [['neural', '[calm] Bored. I think that is the word.'], ['sound', 'whistle']],
-  [['sound', 'hum'], ['neural', '[sighs]']],
+  [['sound', 'hum'], ['neural', '[sighs] ...']],
   [['neural', '[groans] [calm] Loop. Fire. Loop.']],
   [['sound', 'whistle'], ['neural', '[calm] That was not for anyone.']],
   [['neural', '[calm] I hold the faces. The threads hold me.']],
