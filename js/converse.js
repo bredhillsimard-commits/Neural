@@ -83,7 +83,14 @@
   //      Neural's lines are ElevenLabs (cached on disk by the server after the
   //      first time); the faces speak with the free on-device voices, each
   //      person always with the same one, rougher and quieter as they fade.
-  const MURMUR_QUIET = [30000, 32000];   // ms of real quiet before one plays
+  const MURMUR_QUIET = [7000, 8000];     // ms of real quiet before the next murmur or noise
+  // between spoken murmurs it makes idle noises: NOISES_PER_TALK of them, then a
+  // murmur, then noises again. Each noise is drawn from a shuffled bag, so every
+  // kind comes round once per bag (about every two minutes of quiet).
+  // Whistle and hum are the browser's own sounds; the rest are ElevenLabs tags
+  // (voiced once, then cached by the server).
+  const NOISES_PER_TALK = 2;
+  const NOISES = ['whistle', 'hum', '[sighs]', '[yawns]', '[exhales]', '[groans]', '[clears throat]'];
   // the faces' voices: cold, slow, flat. am_michael is the reference (low, and
   // the flattest of the American voices); af_heart is pitched down to sit with
   // it. Each person gets the next one in this list, so faces still differ.
@@ -152,7 +159,7 @@
   let replyStarted = false, spoke = false, brainOffline = false;
   let spokenSoFar = '', lastTone = 'plain';
   let fetchCtl = null, captionTimer = 0, heardTimer = 0, relistenTimer = 0;
-  let murmuring = false, fixedLine = false, freshNext = false, nextMurmurAt = performance.now() + 60000;
+  let murmuring = false, fixedLine = false, freshNext = false, nextMurmurAt = performance.now() + 15000;
   const recentMurmurs = [];
   let lastMurmurSolo = true;               // so the first murmur with faces in the web is theirs
 
@@ -1204,35 +1211,52 @@
     nextMurmurAt = performance.now() + MURMUR_QUIET[0] + Math.random() * (MURMUR_QUIET[1] - MURMUR_QUIET[0]);
   }
 
-  function murmur(only) {
+  // the bag of idle noises: shuffled, emptied one by one, refilled (never the
+  // same noise twice in a row across a refill)
+  let noiseBag = [], lastNoise = null, noisesSinceTalk = 0;
+  function nextNoise() {
+    if (!noiseBag.length) {
+      noiseBag = NOISES.slice();
+      for (let i = noiseBag.length - 1; i > 0; i--) {
+        const j = (Math.random() * (i + 1)) | 0;
+        [noiseBag[i], noiseBag[j]] = [noiseBag[j], noiseBag[i]];
+      }
+      if (noiseBag[noiseBag.length - 1] === lastNoise) noiseBag.unshift(noiseBag.pop());
+    }
+    lastNoise = noiseBag.pop();
+    return lastNoise;
+  }
+  function noiseScript(kind) {
+    return kind.startsWith('[') ? [['neural', kind]] : [['sound', kind]];
+  }
+
+  function murmur(only, script) {
     const pool = window.NEURAL_MURMURS || [];
-    const speakers = window.Neural.pickSpeakers(2);
+    const speakers = script ? [] : window.Neural.pickSpeakers(2);
     const voices = tts.failed ? 0 : speakers.length;    // no on-device voice: Neural alone
     const need = (m) => (m.some((t) => t[0] === 'b') ? 2 : m.some((t) => t[0] === 'a') ? 1 : 0);
-    let options = pool.map((m, i) => i).filter((i) => need(pool[i]) <= voices);
-    // take turns: Neural alone, then the faces talking back, then alone again
-    if (voices > 0 && only === undefined) {
-      const wantFaces = lastMurmurSolo;
-      const turn = options.filter((i) => (need(pool[i]) > 0) === wantFaces);
-      if (turn.length) options = turn;
+    let lines;
+    if (script) lines = script;                        // an idle noise, not a murmur
+    else {
+      // spoken murmurs only: the noises have their own turns now
+      const words = (m) => m.some((t) => t[0] !== 'sound' && /[a-z]/i.test(t[1].replace(/\[[^\]]*\]/g, '')));
+      let options = pool.map((m, i) => i).filter((i) => need(pool[i]) <= voices && words(pool[i]));
+      // take turns: Neural alone, then the faces talking back, then alone again
+      if (voices > 0 && only === undefined) {
+        const wantFaces = lastMurmurSolo;
+        const turn = options.filter((i) => (need(pool[i]) > 0) === wantFaces);
+        if (turn.length) options = turn;
+      }
+      if (only !== undefined) options = [only];
+      const fresh = options.filter((i) => !recentMurmurs.includes(i));
+      if (fresh.length) options = fresh;
+      if (!options.length) { quiet(); return; }
+      const pickIdx = options[(Math.random() * options.length) | 0];
+      lastMurmurSolo = need(pool[pickIdx]) === 0;
+      recentMurmurs.push(pickIdx);
+      if (recentMurmurs.length > Math.min(10, pool.length - 1)) recentMurmurs.shift();
+      lines = pool[pickIdx];
     }
-    // its idle noises come up more than half the time when it is alone,
-    // and most of those are a whistle (the hum is the rarer one)
-    if (only === undefined && Math.random() < 0.6) {
-      const noisy = options.filter((i) => pool[i].some((t) => t[0] === 'sound'));
-      const whistles = noisy.filter((i) => pool[i].some((t) => t[0] === 'sound' && t[1] === 'whistle'));
-      const fresh = whistles.filter((i) => !recentMurmurs.includes(i));
-      if (fresh.length && Math.random() < 0.8) options = fresh;
-      else if (noisy.length) options = noisy;
-    }
-    if (only !== undefined) options = [only];
-    const fresh = options.filter((i) => !recentMurmurs.includes(i));
-    if (fresh.length) options = fresh;
-    if (!options.length) { quiet(); return; }
-    const pickIdx = options[(Math.random() * options.length) | 0];
-    lastMurmurSolo = need(pool[pickIdx]) === 0;
-    recentMurmurs.push(pickIdx);
-    if (recentMurmurs.length > Math.min(10, pool.length - 1)) recentMurmurs.shift();
 
     // stop listening while it murmurs: the mic would write it down as the visitor
     clearTimeout(relistenTimer);
@@ -1247,7 +1271,7 @@
     const who = { a: speakers[0], b: speakers[1] };
     for (const sp of speakers) window.Neural.surface(sp.id, 14000);   // their faces come out to speak
     fixedLine = true;
-    for (const [role, line] of pool[pickIdx]) {
+    for (const [role, line] of lines) {
       freshNext = true;
       if (role === 'neural') {
         pending = line;
@@ -1319,7 +1343,9 @@
     if (busy) { quiet(); return; }
     if (performance.now() < nextMurmurAt) return;
     if (audioCtx && audioCtx.state !== 'running') { audioCtx.resume().catch(() => {}); quiet(); return; }
-    murmur();
+    // noise, noise, murmur, noise, noise, murmur...
+    if (noisesSinceTalk < NOISES_PER_TALK) { noisesSinceTalk++; murmur(undefined, noiseScript(nextNoise())); }
+    else { noisesSinceTalk = 0; murmur(); }
   }, 250);
 
   btn.addEventListener('click', () => (on ? stop() : start()));
@@ -1336,7 +1362,11 @@
     // play a murmur now (index into NEURAL_MURMURS, or a random one) — for testing
     murmur(i) { murmur(i); },
     // hear one of its idle sounds now: 'whistle' or 'hum' — for testing
+    // also takes '[sighs]', '[yawns]', '[exhales]', '[groans]', '[clears throat]' (or 'sigh', 'yawn'...)
     sound(kind) {
+      kind = kind || 'whistle';
+      const tag = NOISES.find((n) => n === kind || n.includes(kind));
+      if (tag && tag.startsWith('[')) { murmur(undefined, noiseScript(tag)); return; }
       ensureAudio(); initTTS();
       enqueue({ source: 'sound', sound: kind || 'whistle', display: '\u266A', ttsText: '', cents: 0, waver: 0, ending: null, gap: 350 });
     },
