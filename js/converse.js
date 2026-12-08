@@ -1216,10 +1216,14 @@
       const turn = options.filter((i) => (need(pool[i]) > 0) === wantFaces);
       if (turn.length) options = turn;
     }
-    // its idle noises (whistle, hum) come up about one time in three when it is alone
-    if (only === undefined && Math.random() < 0.34) {
+    // its idle noises come up more than half the time when it is alone,
+    // and most of those are a whistle (the hum is the rarer one)
+    if (only === undefined && Math.random() < 0.6) {
       const noisy = options.filter((i) => pool[i].some((t) => t[0] === 'sound'));
-      if (noisy.length) options = noisy;
+      const whistles = noisy.filter((i) => pool[i].some((t) => t[0] === 'sound' && t[1] === 'whistle'));
+      const fresh = whistles.filter((i) => !recentMurmurs.includes(i));
+      if (fresh.length && Math.random() < 0.8) options = fresh;
+      else if (noisy.length) options = noisy;
     }
     if (only !== undefined) options = [only];
     const fresh = options.filter((i) => !recentMurmurs.includes(i));
