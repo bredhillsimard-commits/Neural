@@ -295,6 +295,7 @@
     if (open) return;
     open = true;
     busy = false;
+    delete document.body.dataset.capturing;
     frozen = null;
     frameNo = 0;
     document.body.dataset.cam = 'open';
@@ -341,6 +342,7 @@
     stopCam();
     open = false;
     busy = false;
+    delete document.body.dataset.capturing;
     panel.classList.remove('is-open');
     delete document.body.dataset.cam;
     setTimeout(() => { if (!open) panel.hidden = true; }, 600);
@@ -350,6 +352,7 @@
   async function capture() {
     if (!stream || busy || frozen) return;
     busy = true;
+    document.body.dataset.capturing = '1';          // converse.js stays quiet during the ceremony
     take.disabled = true;
     skip.disabled = true;
 
@@ -374,7 +377,7 @@
     void flash.offsetWidth;
     flash.classList.add('is-firing');
     stopCam();                                                 // camera light off immediately
-    if (!grid) { busy = false; closeCam(); return; }
+    if (!grid) { busy = false; delete document.body.dataset.capturing; closeCam(); return; }
     frozen = grid;
     render(grid);                                              // the face stays exactly as they saw it
     setReadout(['SUBJECT · ACQUIRED', 'FRAME FROZEN · CAMERA OFF', '']);

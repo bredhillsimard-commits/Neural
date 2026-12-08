@@ -1041,7 +1041,7 @@
   // Rare, brief, and in the language of knitting: a carriage slip (rows jump
   // sideways), a skipped needle (a row knits as bare navy), a float error (a
   // patch knits in the other yarn), a ladder (a dropped stitch runs down a
-  // column, then is picked up), a loose cream thread, a frame that hangs, a title
+  // column, then is picked up), a frame that hangs, a title
   // that tears. More often while it is thinking. ?glitch=off turns them off.
   const GLITCH_ON = new URLSearchParams(location.search).get('glitch') !== 'off';
   const GLITCH_GAP = [1950, 6450];            // ms between misfires
@@ -1056,7 +1056,7 @@
   }
 
   function spawnGlitch(kind) {
-    const k = kind || pickWeighted([['slip', 34], ['skip', 14], ['flip', 14], ['ladder', 12], ['thread', 10], ['hang', 9], ['title', 7]]);
+    const k = kind || pickWeighted([['slip', 34], ['skip', 14], ['flip', 14], ['ladder', 14], ['hang', 10], ['title', 7]]);
     const row = () => (Math.random() * gh) | 0, col = () => (Math.random() * gw) | 0;
     if (k === 'slip') {
       const n = Math.random() < 0.3 ? 2 + ((Math.random() * 3) | 0) : 1;    // sometimes a stutter
@@ -1148,6 +1148,7 @@
 
   // ---------------------------------------------------------------- frame
   function frame(t) {
+    if (!backLayer) { requestAnimationFrame(frame); return; }               // not set up yet
     if (t < hangUntil) { last = t; requestAnimationFrame(frame); return; }   // the machine hangs
     const dt = Math.min(0.05, last ? (t - last) / 1000 : 0.016);
     last = t;
@@ -1212,6 +1213,8 @@
 
   // ---------------------------------------------------------------- setup
   function setup() {
+    // a window with no size yet (hidden, minimised, a screen still waking): try again shortly
+    if (!window.innerWidth || !window.innerHeight) { setTimeout(setup, 250); return; }
     DPR = Math.min(window.devicePixelRatio || 1, 2);
     W = window.innerWidth;
     H = window.innerHeight;

@@ -1216,6 +1216,11 @@
       const turn = options.filter((i) => (need(pool[i]) > 0) === wantFaces);
       if (turn.length) options = turn;
     }
+    // its idle noises (whistle, hum) come up about one time in three when it is alone
+    if (only === undefined && Math.random() < 0.34) {
+      const noisy = options.filter((i) => pool[i].some((t) => t[0] === 'sound'));
+      if (noisy.length) options = noisy;
+    }
     if (only !== undefined) options = [only];
     const fresh = options.filter((i) => !recentMurmurs.includes(i));
     if (fresh.length) options = fresh;
@@ -1290,14 +1295,23 @@
   // any sound at the mic, the camera open, the page hidden, sound not yet
   // allowed) restarts the clock, so a murmur only comes after a full minute
   // of nothing at all.
+  // Chrome only allows sound after a click, unless it was started with
+  // --autoplay-policy=no-user-gesture-required (the installation's kiosk).
+  let soundAllowed = false;
+  try {
+    const probe = new (window.AudioContext || window.webkitAudioContext)();
+    soundAllowed = probe.state === 'running';
+    probe.close();
+  } catch (e) { /* no audio at all */ }
+
   setInterval(() => {
     if (murmuring) return;
     const busy = !(state === 'idle' || state === 'listening')
       || live.size > 0 || (synth && synth.speaking)
       || (window.NeuralVoice && window.NeuralVoice.active && window.NeuralVoice.level > 0.08)
-      || document.body.dataset.cam === 'open'
+      || document.body.dataset.capturing       // the prompt can wait open; murmurs only pause for the capture itself
       || document.hidden
-      || (navigator.userActivation && !navigator.userActivation.hasBeenActive);
+      || (navigator.userActivation && !navigator.userActivation.hasBeenActive && !soundAllowed);
     if (busy) { quiet(); return; }
     if (performance.now() < nextMurmurAt) return;
     if (audioCtx && audioCtx.state !== 'running') { audioCtx.resume().catch(() => {}); quiet(); return; }
@@ -1306,7 +1320,7 @@
 
   btn.addEventListener('click', () => (on ? stop() : start()));
   window.addEventListener('keydown', (e) => {
-    if (document.body.dataset.cam === 'open') return;
+    if (document.body.dataset.cam) return;
     if ((e.key === 't' || e.key === 'T') && !e.metaKey && !e.ctrlKey && !e.altKey) on ? stop() : start();
   });
 
