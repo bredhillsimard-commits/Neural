@@ -1,5 +1,5 @@
 /*
-  Neural — companion site to Warp & Weight (DART 441)
+  Neural — the web piece (the image) of Neural Knitting (DART 441)
 
   The network is drawn as a knit chart: every cell on screen is one stitch.
   The geometry (cells, dendrites, axons) is grown from a fixed seed, so the

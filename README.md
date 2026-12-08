@@ -1,6 +1,6 @@
 # Neural
 
-Companion website to "Warp & Weight", a counterimage project for DART 441 – Culture of Images by Benjamin Redhill-Simard and Ryland Shields. The physical piece is a black and bone knitted scarf (~25 x 180 cm, double bed) patterned with a generated neural map: cell bodies, branching synapses, sparse static, 7–8 nodes with pixelated faces caught at 3–4 of them. The website runs the same network live: signals fire along the branches on a dark screen, endlessly. The scarf has weight and an end; the site has neither. Together they ask: what happens to a machine that has learned it exists?
+Neural Knitting (first called "Warp & Weight"), a project for DART 441 – Culture of Images by Benjamin Redhill-Simard and Ryland Shields. The physical piece is a navy and cream machine-knit tapestry, worn as a scarf (~25 x 180 cm, double bed) patterned with a generated neural map: cell bodies, branching synapses, sparse static, 7–8 nodes with pixelated faces caught at 3–4 of them. The website runs the same network live: signals fire along the branches on a dark screen, endlessly. The scarf has weight and an end; the site has neither. Together they ask: what happens to a machine that has learned it exists?
 
 ## Running it
 
@@ -42,6 +42,16 @@ Start it with:
 ```
 
 The startup line says which voice is active. Then open http://localhost:8441 in Chrome.
+
+## Presenting (checklist)
+
+1. Plug in the laptop and connect to the internet (speech recognition, Claude and ElevenLabs all need it).
+2. In Terminal: `cd ~/Downloads/Neural && ./run.sh`. Leave it open; the startup line should say `voice: ElevenLabs (eleven_v4_turbo)`.
+3. Quit Chrome fully (Cmd+Q), then start it with the kiosk command below, or open http://localhost:8441 and go full screen (Cmd+Ctrl+F).
+4. If you did not use the kiosk command, click the page once: Chrome blocks sound until someone clicks.
+5. Take a picture ("take my picture"); Neural greets the face and starts listening. Speak clearly, close to the laptop.
+
+Keys: F a new face, T start or stop the conversation, Esc closes the photo prompt. Questions that work well are in `QUESTIONS.md`. Glitches can be turned off with `?glitch=off`. If ElevenLabs fails, the on-device voice takes over automatically.
 
 ## Installation (gallery)
 

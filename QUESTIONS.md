@@ -24,4 +24,8 @@ Questions that get good, short answers. Pushing on whatever he says ("but how do
 - Why are faces part of this?
 - Why do you glitch?
 - Who made you?
-- What does warp and weight mean?
+- What do warp and weight mean?
+- Where did the idea come from?
+- How did you make the knit?
+- Why does the knitting machine matter?
+- Are you the image or the counter image?
