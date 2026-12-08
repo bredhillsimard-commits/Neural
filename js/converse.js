@@ -83,7 +83,7 @@
   //      Neural's lines are ElevenLabs (cached on disk by the server after the
   //      first time); the faces speak with the free on-device voices, each
   //      person always with the same one, rougher and quieter as they fade.
-  const MURMUR_QUIET = [8400, 9600];     // ms of real quiet before the next murmur or noise
+  const MURMUR_QUIET = [15000, 15000];   // ms of real quiet before the next murmur or noise
   // between spoken murmurs it makes idle noises: NOISES_PER_TALK of them, then a
   // murmur, then noises again. Each noise is drawn from a shuffled bag, so every
   // kind comes round once per bag (about every two minutes of quiet).
